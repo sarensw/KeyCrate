@@ -1,16 +1,16 @@
 import AppKit
 import SwiftUI
 
-/// Root of the deck panel: the keyboard, plus a toast when there is something to say.
-/// In silent mode: one slot, empty until you press the key you know.
+/// Root of the deck panel: the deck, plus a toast when there is something to say.
+/// In silent mode: one key, empty until you press one you know.
 struct PanelView: View {
     let deck: Deck
     let openSettings: () -> Void
 
     var body: some View {
         if deck.showsShelf {
-            DeckView(layout: shelf, actions: deck.actions, unit: deck.unit * 1.5, system: deck.system,
-                     extensions: deck.extensions, live: deck.live, solo: true)
+            DeckView(layout: shelf, actions: deck.actions, unit: deck.unit * 1.5, look: deck.look, appearance: deck.appearance,
+                     system: deck.system, extensions: deck.extensions, live: deck.live, solo: true)
         } else {
             keyboard
         }
@@ -20,20 +20,29 @@ struct PanelView: View {
     private var shelf: Layout {
         var key = deck.pressed.flatMap { code in deck.layout.keys.first { $0.code == code } } ?? Key()
         key.width = nil
+        key.height = nil
         key.gap = nil
+        key.w2 = nil
         return Layout(name: "", rows: [[key]])
     }
 
     private var keyboard: some View {
-        DeckView(layout: deck.layout, actions: deck.actions, unit: deck.unit, hideUnassigned: deck.hideUnassigned,
-                 system: deck.system, extensions: deck.extensions, live: deck.live)
+        let m = DeckMetrics(unit: deck.unit)
+        return DeckView(layout: deck.layout, actions: deck.actions, unit: deck.unit, look: deck.look, appearance: deck.appearance,
+                        hideUnassigned: deck.hideUnassigned, hidden: deck.hidden, system: deck.system,
+                        extensions: deck.extensions, live: deck.live)
             .overlay(alignment: .topTrailing) {
+                // A badge on the plate's top right corner, whatever the deck's shape.
                 Button(action: openSettings) {
-                    Image(systemName: "gearshape.fill").font(.system(size: deck.unit * 0.2))
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: deck.unit * 0.2))
+                        .frame(width: deck.unit * 0.36, height: deck.unit * 0.36)
+                        .background(.regularMaterial, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.tertiary)
-                .padding(deck.unit * 0.1)
+                .foregroundStyle(.secondary)
+                .padding(.top, m.margin - deck.unit * 0.18)
+                .padding(.trailing, m.margin - deck.unit * 0.18)
                 .help("Settings (⌘,)")
             }
             .overlay(alignment: .bottom) {
@@ -44,172 +53,320 @@ struct PanelView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                         .background(.thickMaterial, in: Capsule())
-                        .padding(8)
+                        .padding(.bottom, m.margin)
                 }
             }
     }
 }
 
-/// A keyboard on screen. The deck panel shows it; Settings passes `onTap` to pick keys.
+/// Sizes on screen, from the key size: gaps between keys, the plate around them, room for its shadow.
+struct DeckMetrics {
+    let unit: CGFloat
+    let gap: CGFloat
+    let pitch: CGFloat
+    let pad: CGFloat
+    let margin: CGFloat
+
+    init(unit: CGFloat) {
+        self.unit = unit
+        gap = (unit / 9).rounded()
+        pitch = unit + gap
+        pad = (unit * 0.22).rounded()
+        margin = (unit * 0.5).rounded()
+    }
+
+    func frame(_ key: PlacedKey) -> CGRect { frame(CGRect(x: key.x, y: key.y, width: key.w, height: key.h)) }
+
+    /// Key units to points.
+    func frame(_ r: CGRect) -> CGRect {
+        CGRect(x: margin + pad + r.minX * pitch, y: margin + pad + r.minY * pitch, width: r.width * pitch - gap, height: r.height * pitch - gap)
+    }
+}
+
+/// A deck on screen. The deck panel shows it; Settings passes `onTap` to pick keys.
 struct DeckView: View {
     let layout: Layout
     let actions: [Int: KeyAction]
     let unit: CGFloat
+    var look = Look.tile
+    var appearance = Appearance.system
     var hideUnassigned = false
+    var hidden: Set<String> = []
     var system = SystemState()
     var extensions: [String: Extension] = [:]
     var live: [String: Live] = [:]
     var solo = false               // one key on its own (silent mode's shelf)
     var selected: Int? = nil
     var onTap: ((Key) -> Void)? = nil
-
-    private var gap: CGFloat { unit / 9 }
+    @Environment(\.colorScheme) var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: gap) {
-            ForEach(Array(layout.rows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: gap) {
-                    ForEach(Array(row.enumerated()), id: \.offset) { _, key in
-                        slot(key).padding(.leading, CGFloat(key.gap ?? 0) * (unit + gap))
-                    }
+        let m = DeckMetrics(unit: unit)
+        let dark = appearance == .dark || (appearance == .system && scheme == .dark)
+        let keys = layout.placed.filter(isShown)
+        let frames = keys.map(m.frame)
+        let extras = keys.map { $0.extra.map(m.frame) }
+        let all = frames + extras.compactMap { $0 }
+        let width = (all.map(\.maxX).max() ?? 0) + m.pad + m.margin
+        let height = (all.map(\.maxY).max() ?? 0) + m.pad + m.margin
+        ZStack(alignment: .topLeading) {
+            Plate(path: Outline.path(all.map { $0.insetBy(dx: -m.pad, dy: -m.pad) }, radius: m.pad * 1.3),
+                  look: look, dark: dark, unit: unit)
+            ForEach(keys.indices, id: \.self) { i in
+                let key = keys[i].key
+                let frame = frames[i]
+                // An L-shaped key (the ISO Enter) gets one face over both of its rectangles, in its own coordinates.
+                let outline = extras[i].map {
+                    Outline.path([frame, $0], radius: unit * 0.16).offsetBy(dx: -frame.minX, dy: -frame.minY)
                 }
+                KeyCap(key: key, action: key.code.flatMap { actions[$0] }, size: frame.size, unit: unit, gap: m.gap,
+                       look: key.code.flatMap { actions[$0]?.look } ?? look, dark: dark, system: system,
+                       extensionAction: key.code.flatMap { actions[$0]?.extensionRef }.flatMap { extensions[$0.id]?.action($0.action) },
+                       live: key.label.flatMap { live[$0.lowercased()] },
+                       selected: selected != nil && key.code == selected, solo: solo, outline: outline)
+                    .offset(x: frame.minX, y: frame.minY)
+                    .onTapGesture { onTap?(key) }
             }
         }
-        .padding(unit * 0.3)
-        .background {
-            // Without the panel, only the assigned keys remain: the deck takes the shape of what you use.
-            if !hideUnassigned {
-                RoundedRectangle(cornerRadius: unit / 3, style: .continuous).fill(.regularMaterial)
-            }
-        }
+        .frame(width: width, height: height, alignment: .topLeading)
     }
 
-    @ViewBuilder private func slot(_ key: Key) -> some View {
-        let width = CGFloat(key.width ?? 1) * (unit + gap) - gap
-        if let stack = key.stack {
-            let spacing = gap / 2
-            VStack(spacing: spacing) {
-                ForEach(Array(stack.enumerated()), id: \.offset) { _, key in
-                    cap(key, width: width, height: (unit - spacing * CGFloat(stack.count - 1)) / CGFloat(stack.count))
-                }
+    private func isShown(_ placed: PlacedKey) -> Bool {
+        if let label = placed.key.label?.lowercased(), hidden.contains(label) { return false }
+        if hideUnassigned, placed.key.code.flatMap({ actions[$0] }) == nil { return false }
+        return true
+    }
+}
+
+/// The plate under the keys: one shape around all of them, holes left open.
+private struct Plate: View {
+    let path: Path
+    let look: Look
+    let dark: Bool
+    let unit: CGFloat
+
+    var body: some View {
+        let shape = PathShape(path: path)
+        ZStack {
+            if look == .glass { // the desktop shows through, blurred
+                VisualEffect(material: dark ? .hudWindow : .popover).clipShape(shape, style: FillStyle(eoFill: true))
             }
-        } else {
-            cap(key, width: width, height: unit)
+            shape.fill(fill, style: FillStyle(eoFill: true))
         }
+        .overlay(shape.stroke(dark ? Color.white.opacity(0.2) : Color.black.opacity(0.16), lineWidth: 1))
+        .shadow(color: .black.opacity(dark ? 0.5 : 0.28), radius: unit * 0.35, y: unit * 0.18)
     }
 
-    @ViewBuilder private func cap(_ key: Key, width: CGFloat, height: CGFloat) -> some View {
-        let action = key.code.flatMap { actions[$0] }
-        if hideUnassigned, action == nil {
-            Color.clear.frame(width: width, height: height)
-        } else {
-            KeyCap(key: key, action: action, width: width, height: height, unit: unit, gap: gap,
-                   floating: hideUnassigned, system: system,
-                   extensionAction: action?.extensionRef.flatMap { extensions[$0.id]?.action($0.action) },
-                   live: key.label.flatMap { live[$0.lowercased()] },
-                   selected: selected != nil && key.code == selected, solo: solo)
-                .onTapGesture { onTap?(key) }
+    private var fill: Color {
+        switch look {
+        case .tile: dark ? Color(hex: "#111215")! : Color(hex: "#E2E2E7")!
+        case .keycap: dark ? Color(hex: "#1C1C1E")! : Color(hex: "#E5E5EA")!
+        case .glass: dark ? Color.black.opacity(0.32) : Color.white.opacity(0.32)
         }
     }
+}
+
+private struct PathShape: Shape {
+    let path: Path
+    func path(in rect: CGRect) -> Path { path }
+}
+
+/// Blurs what's behind the window, for the Glass look.
+private struct VisualEffect: NSViewRepresentable {
+    var material: NSVisualEffectView.Material
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.material = material
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) { view.material = material }
 }
 
 struct KeyCap: View {
     let key: Key
     let action: KeyAction?
-    let width: CGFloat
-    let height: CGFloat
+    let size: CGSize
     let unit: CGFloat
     let gap: CGFloat
-    let floating: Bool
-    let system: SystemState
-    let extensionAction: Extension.Action?
-    let live: Live?
-    let selected: Bool
+    var look = Look.tile
+    var dark = true
+    var system = SystemState()
+    var extensionAction: Extension.Action? = nil
+    var live: Live? = nil
+    var selected = false
     var solo = false               // a volume key on its own holds the whole slider
+    var outline: Path? = nil       // an L-shaped key's face (the ISO Enter), reaching past its frame
 
     private var radius: CGFloat { unit * 0.13 }
+    private var small: Bool { size.height < unit * 0.7 } // the MacBook's ↑ and ↓: the letter only
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: unit * 0.15, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: unit * 0.16, style: .continuous)
+        let faceShape = outline.map { AnyShape(PathShape(path: $0)) } ?? AnyShape(shape)
+        let picture = small ? Picture.none : picture
+        let style = KeyStyle(action: action, look: look, dark: dark, plain: picture.fillsKey)
         ZStack(alignment: .topLeading) {
-            if action == nil {
-                shape.fill(.primary.opacity(0.05))
-            } else {
-                shape.fill(Color(nsColor: .controlBackgroundColor)) // assigned keys read as lit caps
+            if style.highlight {
+                Rectangle().fill(Color.white.opacity(0.16)).frame(height: 1).frame(maxHeight: .infinity, alignment: .top)
             }
             if let action, action.action == .volumeUp || action.action == .volumeDown {
-                slider(upper: action.action == .volumeUp)
+                slider(upper: action.action == .volumeUp, style: style)
             }
             if let level = live?.level { // an extension's meter, e.g. CPU load
                 Rectangle()
-                    .fill(Color.accentColor.opacity(0.28))
-                    .frame(height: height * min(1, max(0, level)))
+                    .fill(style.meter)
+                    .frame(height: size.height * min(1, max(0, level)))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
-            if let label = key.label {
-                Text(label)
-                    .font(.system(size: unit * 0.19, weight: .medium))
-                    .foregroundStyle(action == nil ? .tertiary : .secondary)
-                    .padding(.horizontal, unit * 0.11)
-                    .padding(.vertical, unit * 0.07)
-            }
-            if let action {
-                content(action).frame(maxWidth: .infinity, maxHeight: .infinity).padding(.top, unit * 0.15)
+            face(picture, style: style)
+            letter(onPicture: picture.fillsKey, style: style)
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .clipShape(shape)
+        .background(alignment: .topLeading) { faceShape.fill(style.fill) } // not clipped: an L reaches past the frame
+        .overlay(alignment: .topLeading) {
+            if picture.fillsKey { // an app icon or a picture still needs its edge on the plate
+                shape.strokeBorder(dark ? Color.white.opacity(0.32) : Color.black.opacity(0.2), lineWidth: 1.5)
+            } else if let border = style.border {
+                faceShape.stroke(border, lineWidth: 1)
             }
         }
-        .frame(width: width, height: height)
-        .clipShape(shape)
-        .overlay { if selected { shape.stroke(Color.accentColor, lineWidth: 2) } }
-        .shadow(color: .black.opacity(action == nil ? 0 : floating ? 0.35 : 0.18), radius: floating ? 4 : 1, y: 1)
+        .overlay { if selected { shape.inset(by: -3.5).stroke(Color.accentColor, lineWidth: 2.5) } }
+        .shadow(color: .black.opacity(style.shadow), radius: 1, y: 1)
+    }
+
+    // MARK: - What the key shows
+
+    enum Picture {
+        case none
+        case app(NSImage)       // the app's own icon, over the whole key
+        case image(NSImage)     // your picture, over the whole key
+        case symbol(String)
+
+        var fillsKey: Bool {
+            switch self {
+            case .app, .image: true
+            case .none, .symbol: false
+            }
+        }
+    }
+
+    private var picture: Picture {
+        guard let action else { return .none }
+        if action.icon == .image, let path = action.image,
+           let image = NSImage(contentsOfFile: (path as NSString).expandingTildeInPath) {
+            return .image(image)
+        }
+        if action.icon != .symbol, action.action == .open, let target = action.target,
+           let url = Actions.url(for: target), url.isFileURL {
+            // Resolved first: /Applications/Safari.app is a link now, and a link's icon carries an alias arrow.
+            return .app(NSWorkspace.shared.icon(forFile: url.resolvingSymlinksInPath().path))
+        }
+        return .symbol(action.symbol ?? symbol(action))
+    }
+
+    @ViewBuilder private func face(_ picture: Picture, style: KeyStyle) -> some View {
+        let side = min(size.width, size.height)
+        switch picture {
+        case .none:
+            EmptyView()
+        case .app(let icon):
+            // macOS icons carry about 20% transparent margin; scale it away so the icon is the key.
+            Image(nsImage: icon).resizable().interpolation(.high)
+                .frame(width: side * 1.24, height: side * 1.24)
+                .frame(width: size.width, height: size.height)
+            if action?.showTitle == true, let title { scrim(title) }
+        case .image(let image):
+            Image(nsImage: image).resizable().scaledToFill().frame(width: size.width, height: size.height)
+            if action?.showTitle != false, let title = action?.title { scrim(title) }
+        case .symbol(let name):
+            VStack(spacing: unit * 0.05) {
+                Image(systemName: name)
+                    .font(.system(size: unit * 0.3, weight: .medium))
+                    .foregroundStyle(style.glyph)
+                    .frame(height: unit * 0.4)
+                if action?.showTitle != false, let title {
+                    Text(title)
+                        .font(.system(size: unit * 0.15, weight: .semibold))
+                        .foregroundStyle(style.title)
+                        .lineLimit(1)
+                        .padding(.horizontal, 3)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.top, unit * 0.1)
+        }
+    }
+
+    private func scrim(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: unit * 0.14, weight: .semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, unit * 0.04)
+            .background(Color.black.opacity(0.42))
+            .frame(maxHeight: .infinity, alignment: .bottom)
+    }
+
+    @ViewBuilder private func letter(onPicture: Bool, style: KeyStyle) -> some View {
+        if action?.showLetter != false, let label = key.label, label != "space" {
+            Text(label)
+                .font(.system(size: unit * (label.count > 2 ? 0.14 : 0.18), weight: .semibold))
+                .foregroundStyle(onPicture ? Color.white : style.letter)
+                .padding(.horizontal, onPicture ? unit * 0.06 : 0)
+                .padding(.vertical, onPicture ? unit * 0.03 : 0)
+                .background(onPicture ? Color.black.opacity(0.5) : .clear, in: RoundedRectangle(cornerRadius: unit * 0.08))
+                .padding(.leading, unit * (onPicture ? 0.07 : 0.11))
+                .padding(.top, unit * (onPicture ? 0.07 : 0.09))
+        }
+    }
+
+    private var title: String? {
+        guard let action else { return nil }
+        if action.action == .ext { return live?.title ?? action.title ?? extensionAction?.name }
+        return action.title ?? defaultTitle(action)
     }
 
     /// The volume-down key is the bottom half of one slider, volume-up the top half,
     /// as if the two keys were stacked. Returns the level's height above this key's bottom edge;
-    /// at 50% the bubble sits on the seam, half on each key. A key on its own (`solo`) is a plain meter.
+    /// the fill crosses the seam at 50%. A key on its own (`solo`) is a plain meter.
     static func sliderLevel(_ volume: Float, upper: Bool, solo: Bool = false, height: CGFloat, gap: CGFloat, radius: CGFloat) -> CGFloat {
         if solo { return CGFloat(volume) * height }
         let level = radius + CGFloat(volume) * (2 * height + gap - 2 * radius)
         return upper ? level - height - gap : level
     }
 
-    private func slider(upper: Bool) -> some View {
-        let level = Self.sliderLevel(system.volume, upper: upper, solo: solo, height: height, gap: gap, radius: radius)
-        let tint = system.muted ? Color.secondary : Color.accentColor
-        return ZStack {
-            Rectangle()
-                .fill(tint.opacity(0.28))
-                .frame(height: min(height, max(0, level)))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            if !solo { // on a key of its own, the bubble would sit on the icon
-                Circle()
-                    .fill(tint)
-                    .frame(width: 2 * radius, height: 2 * radius)
-                    .position(x: width / 2, y: height - level)
-            }
-        }
+    /// The fill rises through volume down, then on into volume up: one slider over two keys.
+    private func slider(upper: Bool, style: KeyStyle) -> some View {
+        let level = Self.sliderLevel(system.volume, upper: upper, solo: solo, height: size.height, gap: gap, radius: radius)
+        return Rectangle()
+            .fill(system.muted ? Color.gray.opacity(0.25) : style.meter)
+            .frame(height: min(size.height, max(0, level)))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
 
-    private func content(_ action: KeyAction) -> some View {
-        VStack(spacing: unit * 0.05) {
-            icon(action)
-            if let title = action.action == .ext ? live?.title ?? action.title ?? extensionAction?.name : action.title ?? defaultTitle(action) {
-                Text(title).font(.system(size: unit * 0.17)).lineLimit(1).padding(.horizontal, 3)
-            }
-        }
-    }
-
-    @ViewBuilder private func icon(_ action: KeyAction) -> some View {
-        let size = unit * 0.44
-        if action.action == .open, let target = action.target, let url = Actions.url(for: target), url.isFileURL {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: size, height: size)
-        } else {
-            Image(systemName: symbol(action)).font(.system(size: unit * 0.3, weight: .medium)).frame(height: size)
-        }
+    /// A symbol for an app, file or link, for keys that show a symbol instead of the app's own icon.
+    static func symbol(opening target: String?) -> String {
+        guard let url = target.flatMap(Actions.url(for:)) else { return "link" }
+        guard url.isFileURL else { return "link" }
+        let known = ["Calendar": "calendar", "Safari": "safari", "Notes": "note.text", "Terminal": "terminal",
+                     "Finder": "folder", "Mail": "envelope", "Music": "music.note", "Messages": "message",
+                     "App Store": "bag", "Photos": "photo", "System Settings": "gearshape", "Reminders": "checklist",
+                     "Maps": "map", "Xcode": "hammer", "Preview": "eye", "Calculator": "plusminus", "Weather": "cloud.sun"]
+        let name = url.deletingPathExtension().lastPathComponent
+        if let symbol = known[name] { return symbol }
+        if url.pathExtension == "app" { return "app" }
+        return url.hasDirectoryPath ? "folder" : "doc"
     }
 
     private func symbol(_ action: KeyAction) -> String {
         switch action.action {
-        case .open: "link"
+        case .open: Self.symbol(opening: action.target)
         case .volumeUp: "speaker.wave.3.fill"
         case .volumeDown: "speaker.wave.1.fill"
         case .mute: system.muted ? "speaker.slash.fill" : "speaker.fill"
@@ -227,5 +384,100 @@ struct KeyCap: View {
         case .input: system.inputName
         case .shell, .ext: nil
         }
+    }
+}
+
+/// A key's colors, from its look, light or dark, and its own color.
+struct KeyStyle {
+    var fill: Color
+    var letter: Color
+    var glyph: Color
+    var title: Color
+    var meter: Color
+    var border: Color?
+    var highlight = false
+    var shadow = 0.0
+
+    /// `plain`: the key shows an app icon or a picture, on a neutral face.
+    init(action: KeyAction?, look: Look, dark: Bool, plain: Bool) {
+        let hex = action.map { $0.color ?? Self.defaultColor($0) }
+        let color = hex.flatMap(Color.init(hex:)) ?? .gray
+        let lightColor = hex.map(Self.isLight) ?? false
+        switch look {
+        case .tile:
+            if let action, !plain {
+                fill = color
+                letter = lightColor ? Color.black.opacity(0.6) : Color.white.opacity(0.78)
+                glyph = action.color == nil && action.action == .open ? .white : (lightColor ? Color.black.opacity(0.85) : .white)
+                title = lightColor ? Color.black.opacity(0.85) : .white
+                border = !dark && lightColor ? Color.black.opacity(0.12) : nil
+            } else if action != nil {
+                fill = dark ? Color(hex: "#2C2D33")! : .white
+                letter = dark ? Color.white.opacity(0.78) : Color.black.opacity(0.6)
+                glyph = dark ? .white : .black
+                title = dark ? .white : Color(hex: "#1D1D1F")!
+            } else {
+                fill = dark ? Color(hex: "#25262B")! : .white
+                letter = dark ? Color(hex: "#8E8E93")! : Color(hex: "#6E6E73")!
+                glyph = letter
+                title = letter
+            }
+            meter = lightColor ? Color.black.opacity(0.08) : Color.white.opacity(0.17)
+            highlight = dark && action != nil && !plain
+            shadow = dark ? 0.45 : 0.18
+        case .keycap:
+            fill = action == nil ? (dark ? Color.white.opacity(0.06) : Color.black.opacity(0.055)) : (dark ? Color(hex: "#3A3A3C")! : .white)
+            letter = action == nil ? (dark ? Color(hex: "#8E8E93")! : Color(hex: "#A1A1A6")!) : (dark ? Color(hex: "#AEAEB2")! : Color(hex: "#86868B")!)
+            glyph = action?.color != nil ? color : (dark ? Color(hex: "#E5E5EA")! : Color(hex: "#3A3A3C")!)
+            title = dark ? Color(hex: "#F5F5F7")! : Color(hex: "#1D1D1F")!
+            meter = Color.accentColor.opacity(0.22)
+            shadow = action == nil ? 0 : (dark ? 0.5 : 0.2)
+        case .glass:
+            fill = action == nil ? Color.white.opacity(dark ? 0.06 : 0.24) : Color.white.opacity(dark ? 0.17 : 0.52)
+            border = action == nil ? Color.white.opacity(dark ? 0.14 : 0.5) : Color.white.opacity(dark ? 0.42 : 0.85)
+            letter = dark ? Color.white.opacity(action == nil ? 0.55 : 0.82) : Color.black.opacity(action == nil ? 0.5 : 0.62)
+            glyph = dark ? Self.lighter(hex) : (lightColor ? Color(hex: "#1D1D1F")! : color)
+            title = dark ? .white : Color(hex: "#1D1D1F")!
+            meter = dark ? Color.white.opacity(0.16) : Color.black.opacity(0.07)
+            shadow = 0
+        }
+    }
+
+    /// Every action kind has a color, until you pick your own.
+    static func defaultColor(_ action: KeyAction) -> String {
+        switch action.action {
+        case .open: action.target.flatMap(Actions.url(for:))?.isFileURL == false ? "#005BB5" : "#2C2C2E"
+        case .volumeUp, .volumeDown: "#1E7F3B"
+        case .mute: "#B44D00"
+        case .input: "#3A3A3C"
+        case .shell: "#2C2C2E"
+        case .ext: "#7B3FC4"
+        }
+    }
+
+    /// The color, halfway to white: a glyph on dark glass.
+    static func lighter(_ hex: String?) -> Color {
+        guard let (r, g, b) = hex.flatMap(Color.rgb) else { return .white }
+        return Color(red: r + (1 - r) * 0.45, green: g + (1 - g) * 0.45, blue: b + (1 - b) * 0.45)
+    }
+
+    /// Light enough for dark text, like white or yellow keys.
+    static func isLight(_ hex: String) -> Bool {
+        guard let (r, g, b) = Color.rgb(hex) else { return false }
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6
+    }
+}
+
+extension Color {
+    /// "#RRGGBB" or "RRGGBB".
+    init?(hex: String) {
+        guard let (r, g, b) = Color.rgb(hex) else { return nil }
+        self.init(red: r, green: g, blue: b)
+    }
+
+    static func rgb(_ hex: String) -> (Double, Double, Double)? {
+        let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+        guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }
+        return (Double(value >> 16 & 0xFF) / 255, Double(value >> 8 & 0xFF) / 255, Double(value & 0xFF) / 255)
     }
 }

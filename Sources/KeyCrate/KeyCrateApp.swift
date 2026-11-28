@@ -102,6 +102,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         deck.layout = layout
         deck.actions = store.config.actions(in: layout)
         deck.hideUnassigned = store.config.hideUnassigned
+        let settings = store.config.deck(id)
+        deck.look = settings.look ?? store.config.look
+        deck.appearance = settings.appearance ?? store.config.appearance
+        deck.hidden = Set(settings.hidden.map { $0.lowercased() })
         deck.silent = store.config.silent
         deck.extensions = store.extensions
         deck.system = .read()
@@ -111,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Sizes the panel to what it shows, the keyboard or silent mode's shelf, and centers it.
     private func fit() {
         deck.unit = store.config.size
-        panel.hasShadow = deck.showsShelf || !deck.hideUnassigned // floating keys cast their own shadows
+        panel.hasShadow = false // the plate casts its own shadow, in its own shape
         let view = panel.contentView!
         // SwiftUI applies deck changes on its next pass; without this, fittingSize measures the last state
         // and the panel then grows from its top-left corner, off center.
