@@ -29,6 +29,8 @@ targets:
       - path: Resources/layouts
         type: folder
         buildPhase: resources
+      - path: Resources/Assets.xcassets # the menu bar symbol
+      - path: Resources/AppIcon.icon # Icon Composer
     dependencies:
       - package: TailBeatKit
         product: tb
@@ -38,6 +40,7 @@ targets:
         LSUIElement: true # menu bar only, no Dock icon
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: NO # the extensions phase reads Extensions/ and writes into the bundle
     postBuildScripts:
       - name: Build the bundled extensions

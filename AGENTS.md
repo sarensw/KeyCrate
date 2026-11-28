@@ -4,7 +4,7 @@ Rules for every change to KeyCrate, whether a person or an agent writes it.
 
 ## Build and test
 
-- `./build.sh run` builds `build/KeyCrate.app` with xcodebuild and relaunches it. It needs XcodeGen (`brew install xcodegen`).
+- `./build.sh run` builds `build/KeyCrate.app` with xcodebuild and relaunches it. It needs Xcode 26 or later (for the Icon Composer icon) and XcodeGen (`brew install xcodegen`).
 - `swift test` runs the unit tests.
 - `project.yml` is the source of the Xcode project. After changing it, run `xcodegen generate` (`./build.sh` does too) and commit `KeyCrate.xcodeproj` with it.
 
