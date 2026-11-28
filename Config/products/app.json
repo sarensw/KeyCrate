@@ -1,0 +1,9 @@
+{
+  "scheme": "KeyCrate",
+  "product-name": "KeyCrate",
+  "bundle-id": "app.KeyCrate",
+  "platforms": {
+    "macos": { "direct": {} }
+  },
+  "source-paths": ["Sources/**", "Resources/**", "Extensions/**", "project.yml", "KeyCrate.xcodeproj/**"]
+}

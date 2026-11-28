@@ -1,0 +1,15 @@
+{
+  "originHash" : "b65c85abf193ba8e93d7939935fbbec095551726562acf3d5245ad801189e9ad",
+  "pins" : [
+    {
+      "identity" : "tailbeatkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tailbeat/tailbeatkit",
+      "state" : {
+        "revision" : "99f26b1c8c14b5678caad8d7ab00706a94aa4ece",
+        "version" : "2.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}

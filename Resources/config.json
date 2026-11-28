@@ -1,0 +1,23 @@
+{
+  "hotkey": "cmd+space",
+  "keyboard": "macbook-pro-de",
+  "keyboards": ["macbook-pro-de", "dygma-raise"],
+  "size": 54,
+  "hideUnassigned": false,
+  "silent": false,
+  "keys": {
+    "s": { "action": "input" },
+    "u": { "action": "volumeUp" },
+    "j": { "action": "volumeDown" },
+    "m": { "action": "mute" },
+    "r": { "action": "open", "target": "/Applications/Raycast.app" },
+    "f": { "action": "open", "target": "/System/Library/CoreServices/Finder.app" },
+    "b": { "action": "open", "target": "/Applications/Safari.app" },
+    "c": { "action": "open", "target": "/System/Applications/Calendar.app" },
+    "n": { "action": "open", "target": "/System/Applications/Notes.app" },
+    "t": { "action": "open", "target": "/System/Applications/Utilities/Terminal.app" },
+    "x": { "action": "shell", "target": "pmset displaysleepnow", "title": "Display off" },
+    "o": { "action": "extension", "target": "app.keycrate.system-stats/cpu" },
+    "l": { "action": "extension", "target": "app.keycrate.system-stats/memory" }
+  }
+}

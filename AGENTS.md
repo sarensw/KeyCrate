@@ -1,0 +1,26 @@
+# AGENTS.md
+
+Rules for every change to KeyCrate, whether a person or an agent writes it.
+
+## Build and test
+
+- `./build.sh run` builds `build/KeyCrate.app` with SwiftPM and relaunches it.
+- `swift test` runs the unit tests.
+- `project.yml` is the source of the Xcode project. After changing it, run `xcodegen generate` and commit `KeyCrate.xcodeproj` with it.
+
+## Work in issues
+
+- Every change starts from a GitHub issue. Branch as `NN-short-slug`, for example `12-hotkey-recorder`.
+- Commit titles reference the issue: `Add the hotkey recorder (#12)`.
+- A pull request that finishes an issue says `Closes #12`. Partial work says `Part of #12`.
+- AI-assisted pull requests follow [AI_CONTRIBUTING.md](AI_CONTRIBUTING.md). Commits carry no AI co-author lines.
+
+## Logging
+
+- Log through TailBeatKit, never `os` directly: `import tb`, then one `private let log = tb.Logger(subsystem: "app.KeyCrate", category: "<feature>")` per file.
+- Use `.info` for milestones you check, `.debug` for detail, and `.error` or `.fault` for failures.
+- Values you check in logs are `privacy: .public`. Never log secrets, license keys, user text or file contents.
+
+## Extensions
+
+The extension protocol is documented in [.claude/skills/keycrate-extension/SKILL.md](.claude/skills/keycrate-extension/SKILL.md). Change it there when the host changes.

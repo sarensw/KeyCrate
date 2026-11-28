@@ -1,0 +1,13 @@
+{
+  "name": "MacBook Pro (German)",
+  "type": "iso",
+  "author": "KeyCrate",
+  "rows": [
+    [{"label": "esc", "code": 53, "width": 1.5}, {"label": "F1", "code": 122}, {"label": "F2", "code": 120}, {"label": "F3", "code": 99}, {"label": "F4", "code": 118}, {"label": "F5", "code": 96}, {"label": "F6", "code": 97}, {"label": "F7", "code": 98}, {"label": "F8", "code": 100}, {"label": "F9", "code": 101}, {"label": "F10", "code": 109}, {"label": "F11", "code": 103}, {"label": "F12", "code": 111}, {}],
+    [{"label": "^", "code": 10}, {"label": "1", "code": 18}, {"label": "2", "code": 19}, {"label": "3", "code": 20}, {"label": "4", "code": 21}, {"label": "5", "code": 23}, {"label": "6", "code": 22}, {"label": "7", "code": 26}, {"label": "8", "code": 28}, {"label": "9", "code": 25}, {"label": "0", "code": 29}, {"label": "ß", "code": 27}, {"label": "´", "code": 24}, {"label": "⌫", "code": 51, "width": 1.5}],
+    [{"label": "⇥", "code": 48, "width": 1.5}, {"label": "Q", "code": 12}, {"label": "W", "code": 13}, {"label": "E", "code": 14}, {"label": "R", "code": 15}, {"label": "T", "code": 17}, {"label": "Z", "code": 16}, {"label": "U", "code": 32}, {"label": "I", "code": 34}, {"label": "O", "code": 31}, {"label": "P", "code": 35}, {"label": "Ü", "code": 33}, {"label": "+", "code": 30}, {"label": "⏎", "code": 36}],
+    [{"label": "⇪", "code": 57, "width": 1.75}, {"label": "A", "code": 0}, {"label": "S", "code": 1}, {"label": "D", "code": 2}, {"label": "F", "code": 3}, {"label": "G", "code": 5}, {"label": "H", "code": 4}, {"label": "J", "code": 38}, {"label": "K", "code": 40}, {"label": "L", "code": 37}, {"label": "Ö", "code": 41}, {"label": "Ä", "code": 39}, {"label": "#", "code": 42}, {"width": 0.75}],
+    [{"label": "⇧", "code": 56, "width": 1.25}, {"label": "<", "code": 50}, {"label": "Y", "code": 6}, {"label": "X", "code": 7}, {"label": "C", "code": 8}, {"label": "V", "code": 9}, {"label": "B", "code": 11}, {"label": "N", "code": 45}, {"label": "M", "code": 46}, {"label": ",", "code": 43}, {"label": ".", "code": 47}, {"label": "-", "code": 44}, {"label": "⇧", "code": 60, "width": 2.25}],
+    [{"label": "fn", "code": 63}, {"label": "⌃", "code": 59}, {"label": "⌥", "code": 58}, {"label": "⌘", "code": 55, "width": 1.25}, {"label": "space", "code": 49, "width": 5}, {"label": "⌘", "code": 54, "width": 1.25}, {"label": "⌥", "code": 61}, {"label": "←", "code": 123}, {"stack": [{"label": "↑", "code": 126}, {"label": "↓", "code": 125}]}, {"label": "→", "code": 124}]
+  ]
+}

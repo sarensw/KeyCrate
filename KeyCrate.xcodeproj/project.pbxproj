@@ -1,0 +1,527 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1AE710F5DCF1E0923BAFC2DF /* System.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0613C100DA1FCFB71877BE36 /* System.swift */; };
+		2C03DB4911068130F0D3D6C7 /* layouts in Resources */ = {isa = PBXBuildFile; fileRef = 12A144A3ED5D831DFEF0C561 /* layouts */; };
+		38067FD08AE69D8C080260AB /* Marketplace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 261D120CB781122A117EFA59 /* Marketplace.swift */; };
+		54887B7B52DE6A95BD5663EF /* DeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 904BF6585FCBDF8797BD455E /* DeckView.swift */; };
+		55859FBC2E46B2207E6990EF /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A38185E65FE3B0D64753556 /* SettingsView.swift */; };
+		717EF5A22D4D4F795FD723C4 /* KeyCrateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96F4E220E20244C22D674B35 /* KeyCrateTests.swift */; };
+		9805693D49212FD4BCE469F0 /* Deck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BAE077F2F66780B9D694F67 /* Deck.swift */; };
+		9CCDF1D858B3E084A8D8D120 /* tb in Frameworks */ = {isa = PBXBuildFile; productRef = FE6DED1E9D32BA6185597A5E /* tb */; };
+		9F7F5146622775940FAE7262 /* ExtensionHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 677AE7CA8F16F609306D98C1 /* ExtensionHost.swift */; };
+		A5218C8F82E07BD1B7D13FD6 /* KeyCrateApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3780081B409AE80A70DEC1CE /* KeyCrateApp.swift */; };
+		CEAB087F0A63A07AF5897561 /* config.json in Resources */ = {isa = PBXBuildFile; fileRef = 050AF50BC3E7CF348DE0277B /* config.json */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CA340EF49210EB74A52B2626 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7F733AD66586FB6948F39365 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9AB90A65BCF9B325C6B53AAB;
+			remoteInfo = KeyCrate;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		050AF50BC3E7CF348DE0277B /* config.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = config.json; sourceTree = "<group>"; };
+		0613C100DA1FCFB71877BE36 /* System.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = System.swift; sourceTree = "<group>"; };
+		12A144A3ED5D831DFEF0C561 /* layouts */ = {isa = PBXFileReference; lastKnownFileType = folder; name = layouts; path = Resources/layouts; sourceTree = SOURCE_ROOT; };
+		261D120CB781122A117EFA59 /* Marketplace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Marketplace.swift; sourceTree = "<group>"; };
+		3780081B409AE80A70DEC1CE /* KeyCrateApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyCrateApp.swift; sourceTree = "<group>"; };
+		3BAE077F2F66780B9D694F67 /* Deck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Deck.swift; sourceTree = "<group>"; };
+		677AE7CA8F16F609306D98C1 /* ExtensionHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionHost.swift; sourceTree = "<group>"; };
+		6A38185E65FE3B0D64753556 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		904BF6585FCBDF8797BD455E /* DeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckView.swift; sourceTree = "<group>"; };
+		96F4E220E20244C22D674B35 /* KeyCrateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyCrateTests.swift; sourceTree = "<group>"; };
+		B84376E49E54DE793E391586 /* KeyCrateTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KeyCrateTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BDDE863AD8486BC55967DE22 /* KeyCrate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KeyCrate.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E38E1D6D957CAEEE40D64C2D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9CCDF1D858B3E084A8D8D120 /* tb in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		44D6C73A6683902EB8C27294 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				050AF50BC3E7CF348DE0277B /* config.json */,
+				12A144A3ED5D831DFEF0C561 /* layouts */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		532A70D9E44477C728182C2B /* KeyCrateTests */ = {
+			isa = PBXGroup;
+			children = (
+				96F4E220E20244C22D674B35 /* KeyCrateTests.swift */,
+			);
+			path = KeyCrateTests;
+			sourceTree = "<group>";
+		};
+		5E41C739000ACF3DF51CE2B7 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				FE7224BFB2B881BC39BBB961 /* KeyCrate */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		830915A3F066D85D487297BD /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				532A70D9E44477C728182C2B /* KeyCrateTests */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		A926F8DA70A81ACC741BC636 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BDDE863AD8486BC55967DE22 /* KeyCrate.app */,
+				B84376E49E54DE793E391586 /* KeyCrateTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D1E58D0C29F1231DDAFE005D = {
+			isa = PBXGroup;
+			children = (
+				44D6C73A6683902EB8C27294 /* Resources */,
+				5E41C739000ACF3DF51CE2B7 /* Sources */,
+				830915A3F066D85D487297BD /* Tests */,
+				A926F8DA70A81ACC741BC636 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FE7224BFB2B881BC39BBB961 /* KeyCrate */ = {
+			isa = PBXGroup;
+			children = (
+				3BAE077F2F66780B9D694F67 /* Deck.swift */,
+				904BF6585FCBDF8797BD455E /* DeckView.swift */,
+				677AE7CA8F16F609306D98C1 /* ExtensionHost.swift */,
+				3780081B409AE80A70DEC1CE /* KeyCrateApp.swift */,
+				261D120CB781122A117EFA59 /* Marketplace.swift */,
+				6A38185E65FE3B0D64753556 /* SettingsView.swift */,
+				0613C100DA1FCFB71877BE36 /* System.swift */,
+			);
+			path = KeyCrate;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		9AB90A65BCF9B325C6B53AAB /* KeyCrate */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CE78C6AD22DBBBD3FD692AF7 /* Build configuration list for PBXNativeTarget "KeyCrate" */;
+			buildPhases = (
+				2DEE35BC37527FB5DACB54B3 /* Sources */,
+				148CE7D91F295551E2EF2656 /* Resources */,
+				E38E1D6D957CAEEE40D64C2D /* Frameworks */,
+				DA31860752EC9A75D3BBC04C /* Build the bundled extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KeyCrate;
+			packageProductDependencies = (
+				FE6DED1E9D32BA6185597A5E /* tb */,
+			);
+			productName = KeyCrate;
+			productReference = BDDE863AD8486BC55967DE22 /* KeyCrate.app */;
+			productType = "com.apple.product-type.application";
+		};
+		BF862C926211310558B080E8 /* KeyCrateTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6513472EBF792ED8F41FD116 /* Build configuration list for PBXNativeTarget "KeyCrateTests" */;
+			buildPhases = (
+				138A845C477D6B5CFC1149E4 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D3D21E5BC5D0D2DFABD750A0 /* PBXTargetDependency */,
+			);
+			name = KeyCrateTests;
+			packageProductDependencies = (
+			);
+			productName = KeyCrateTests;
+			productReference = B84376E49E54DE793E391586 /* KeyCrateTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7F733AD66586FB6948F39365 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					9AB90A65BCF9B325C6B53AAB = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+					BF862C926211310558B080E8 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = 4BE27CAA204B7619318169E0 /* Build configuration list for PBXProject "KeyCrate" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = D1E58D0C29F1231DDAFE005D;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F1CED92A10901A22224D0978 /* XCRemoteSwiftPackageReference "tailbeatkit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A926F8DA70A81ACC741BC636 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9AB90A65BCF9B325C6B53AAB /* KeyCrate */,
+				BF862C926211310558B080E8 /* KeyCrateTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		148CE7D91F295551E2EF2656 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CEAB087F0A63A07AF5897561 /* config.json in Resources */,
+				2C03DB4911068130F0D3D6C7 /* layouts in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		DA31860752EC9A75D3BBC04C /* Build the bundled extensions */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build the bundled extensions";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Each extension: one Swift file, compiled and signed into the App Sandbox\n# (see .claude/skills/keycrate-extension/SKILL.md). Xcode signs the app after this phase.\n# ponytail: host architecture only; compile per arch + lipo once Intel Macs matter.\nset -e\nfor src in \"$SRCROOT\"/Extensions/*/; do\n  id=$(plutil -extract id raw \"$src/manifest.json\")\n  exe=$(plutil -extract executable raw \"$src/manifest.json\")\n  dest=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Extensions/$(basename \"$src\")\"\n  mkdir -p \"$dest\"\n  cp \"$src/manifest.json\" \"$dest/\"\n  xcrun swiftc -O -sdk \"$SDKROOT\" \"$src/main.swift\" -o \"$dest/$exe\" \\\n    -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker \"$src/Info.plist\"\n  codesign --force --sign - --entitlements \"$src/sandbox.entitlements\" --identifier \"$id\" \"$dest/$exe\"\ndone\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		138A845C477D6B5CFC1149E4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				717EF5A22D4D4F795FD723C4 /* KeyCrateTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2DEE35BC37527FB5DACB54B3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9805693D49212FD4BCE469F0 /* Deck.swift in Sources */,
+				54887B7B52DE6A95BD5663EF /* DeckView.swift in Sources */,
+				9F7F5146622775940FAE7262 /* ExtensionHost.swift in Sources */,
+				A5218C8F82E07BD1B7D13FD6 /* KeyCrateApp.swift in Sources */,
+				38067FD08AE69D8C080260AB /* Marketplace.swift in Sources */,
+				55859FBC2E46B2207E6990EF /* SettingsView.swift in Sources */,
+				1AE710F5DCF1E0923BAFC2DF /* System.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D3D21E5BC5D0D2DFABD750A0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9AB90A65BCF9B325C6B53AAB /* KeyCrate */;
+			targetProxy = CA340EF49210EB74A52B2626 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		64A185FAC2FDD324DC0FDBBD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		691EA46494E0B184BFB04657 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		8B16AA94FEE38A1DD8170E71 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.KeyCrateTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/KeyCrate.app/Contents/MacOS/KeyCrate";
+			};
+			name = Debug;
+		};
+		A7F015ACF77125BFBD39306A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.KeyCrate;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		BF7A2F0A7F1D0C18521912F1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.KeyCrateTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/KeyCrate.app/Contents/MacOS/KeyCrate";
+			};
+			name = Release;
+		};
+		FAD20B16581C7F60F03D1791 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.KeyCrate;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4BE27CAA204B7619318169E0 /* Build configuration list for PBXProject "KeyCrate" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				64A185FAC2FDD324DC0FDBBD /* Debug */,
+				691EA46494E0B184BFB04657 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6513472EBF792ED8F41FD116 /* Build configuration list for PBXNativeTarget "KeyCrateTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8B16AA94FEE38A1DD8170E71 /* Debug */,
+				BF7A2F0A7F1D0C18521912F1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CE78C6AD22DBBBD3FD692AF7 /* Build configuration list for PBXNativeTarget "KeyCrate" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FAD20B16581C7F60F03D1791 /* Debug */,
+				A7F015ACF77125BFBD39306A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		F1CED92A10901A22224D0978 /* XCRemoteSwiftPackageReference "tailbeatkit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/tailbeat/tailbeatkit";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		FE6DED1E9D32BA6185597A5E /* tb */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1CED92A10901A22224D0978 /* XCRemoteSwiftPackageReference "tailbeatkit" */;
+			productName = tb;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 7F733AD66586FB6948F39365 /* Project object */;
+}

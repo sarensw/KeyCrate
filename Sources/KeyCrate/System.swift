@@ -1,0 +1,172 @@
+import AppKit
+import AudioToolbox
+import Carbon
+import CoreAudio
+import tb
+
+private let log = tb.Logger(subsystem: "app.KeyCrate", category: "actions")
+
+enum Actions {
+    static func run(_ action: KeyAction) {
+        log.info("run action=\(action.action.rawValue, privacy: .public)")
+        switch action.action {
+        case .open: open(action.target)
+        case .volumeUp: Volume.step(+1)
+        case .volumeDown: Volume.step(-1)
+        case .mute: Volume.muted.toggle()
+        case .input: Input.select(action.target)
+        case .shell: shell(action.target)
+        case .ext: break // the extension host delivers the press
+        }
+    }
+
+    /// App bundles, files and folders by path; anything with a scheme (raycast://, https://) as a URL.
+    static func url(for target: String) -> URL? {
+        target.contains("://") ? URL(string: target) : URL(fileURLWithPath: (target as NSString).expandingTildeInPath)
+    }
+
+    static func open(_ target: String?) {
+        if let target, let url = url(for: target), NSWorkspace.shared.open(url) { return }
+        log.error("open failed target=\(target ?? "nil", privacy: .public)")
+    }
+
+    private static func shell(_ command: String?) {
+        guard let command else { return }
+        do {
+            // -l so Homebrew & co. are on PATH; GUI apps start with a bare one.
+            try Process.run(URL(fileURLWithPath: "/bin/zsh"), arguments: ["-lc", command])
+        } catch {
+            log.error(error)
+        }
+    }
+}
+
+/// System output volume through CoreAudio: no permission prompt, unlike synthesizing media keys.
+enum Volume {
+    static var level: Float {
+        get { get(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, Float32(0)) }
+        set { set(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, Float32(min(1, max(0, newValue)))) }
+    }
+
+    static var muted: Bool {
+        get { get(kAudioDevicePropertyMute, UInt32(0)) != 0 }
+        set { set(kAudioDevicePropertyMute, UInt32(newValue ? 1 : 0)) }
+    }
+
+    static func step(_ direction: Float) {
+        if direction > 0, muted { muted = false }
+        level = stepped(level, direction)
+    }
+
+    /// The hardware volume keys move in 16 steps; snap to the same grid.
+    static func stepped(_ volume: Float, _ direction: Float) -> Float {
+        min(1, max(0, ((volume * 16).rounded() + direction) / 16))
+    }
+
+    private static func address(_ selector: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioDevicePropertyScopeOutput) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    }
+
+    // ponytail: re-reads the default device on every call, so switching to AirPods just works. Cache + listener if it ever shows up in a profile.
+    private static var device: AudioObjectID {
+        var id = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var addr = address(kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal)
+        AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &id)
+        return id
+    }
+
+    private static func get<T: BitwiseCopyable>(_ selector: AudioObjectPropertySelector, _ initial: T) -> T {
+        var value = initial
+        var size = UInt32(MemoryLayout<T>.size)
+        var addr = address(selector)
+        let status = AudioObjectGetPropertyData(device, &addr, 0, nil, &size, &value)
+        if status != noErr { log.error("audio get failed selector=\(selector, privacy: .public) status=\(status, privacy: .public)") }
+        return value
+    }
+
+    private static func set<T: BitwiseCopyable>(_ selector: AudioObjectPropertySelector, _ value: T) {
+        var value = value
+        var addr = address(selector)
+        let status = AudioObjectSetPropertyData(device, &addr, 0, nil, UInt32(MemoryLayout<T>.size), &value)
+        if status != noErr { log.error("audio set failed selector=\(selector, privacy: .public) status=\(status, privacy: .public)") }
+    }
+}
+
+/// Keyboard layouts / input sources via Text Input Sources (Carbon, still the only API for it).
+enum Input {
+    static var currentName: String { property(current, kTISPropertyLocalizedName) }
+
+    /// The layouts enabled in System Settings, for the Settings picker.
+    static func enabled() -> [(id: String, name: String)] {
+        sources().map { (property($0, kTISPropertyInputSourceID), property($0, kTISPropertyLocalizedName)) }
+    }
+
+    /// Selects the source with `id`, or the next enabled one (German ⇄ U.S. with two).
+    static func select(_ id: String?) {
+        let sources = sources()
+        let ids = sources.map { property($0, kTISPropertyInputSourceID) }
+        let wanted = id.flatMap { $0.isEmpty ? nil : $0 } ?? next(after: property(current, kTISPropertyInputSourceID), in: ids)
+        guard let index = ids.firstIndex(of: wanted) else {
+            log.error("input source not enabled id=\(wanted, privacy: .public)")
+            return
+        }
+        TISSelectInputSource(sources[index])
+        log.info("input selected id=\(wanted, privacy: .public)")
+    }
+
+    static func next(after current: String, in ids: [String]) -> String {
+        guard !ids.isEmpty else { return current }
+        return ids[((ids.firstIndex(of: current) ?? -1) + 1) % ids.count]
+    }
+
+    private static func sources() -> [TISInputSource] {
+        let filter = [
+            kTISPropertyInputSourceCategory as String: kTISCategoryKeyboardInputSource as String,
+            kTISPropertyInputSourceIsSelectCapable as String: true,
+        ] as CFDictionary
+        return TISCreateInputSourceList(filter, false).takeRetainedValue() as! [TISInputSource]
+    }
+
+    private static var current: TISInputSource { TISCopyCurrentKeyboardInputSource().takeRetainedValue() }
+
+    private static func property(_ source: TISInputSource, _ key: CFString) -> String {
+        guard let raw = TISGetInputSourceProperty(source, key) else { return "" }
+        return Unmanaged<CFString>.fromOpaque(raw).takeUnretainedValue() as String
+    }
+}
+
+/// The physical type (ANSI / ISO / JIS) of the keyboard you're typing on. Read from the last key
+/// event, which is the hotkey itself, so it needs no permission.
+enum KeyboardType {
+    static var current: String? { name(Int(LMGetKbdType())) }
+
+    static func name(_ keyboardType: Int) -> String? {
+        switch Int(KBGetLayoutType(Int16(truncatingIfNeeded: keyboardType))) {
+        case kKeyboardANSI: "ansi"
+        case kKeyboardISO: "iso"
+        case kKeyboardJIS: "jis"
+        default: nil
+        }
+    }
+}
+
+/// One global hotkey via Carbon: works without Accessibility permission, unlike an event tap.
+enum HotKey {
+    static var onPress: () -> Void = {}
+    private static var ref: EventHotKeyRef?
+    private static var handlerInstalled = false
+
+    /// True doesn't make it ours alone: Carbon notifies every app that registered the combination, e.g. Raycast on ⌘Space.
+    static func register(code: UInt32, modifiers: UInt32) -> Bool {
+        if !handlerInstalled {
+            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+            InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in HotKey.onPress(); return noErr }, 1, &spec, nil, nil)
+            handlerInstalled = true
+        }
+        if let ref { UnregisterEventHotKey(ref) }
+        ref = nil
+        let id = EventHotKeyID(signature: OSType(0x4B43_5254), id: 1) // 'KCRT'
+        return RegisterEventHotKey(code, modifiers, id, GetApplicationEventTarget(), 0, &ref) == noErr
+    }
+}
