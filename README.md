@@ -42,7 +42,11 @@ In `config.json`:
 - `"appearance"`: `"system"` (default), `"dark"` or `"light"`.
 - `"decks"`: per keyboard, a different `look` or `appearance`, and `hidden` keys taken off the deck, for example `{"dygma-raise": {"appearance": "light", "hidden": ["fn", "☰"]}}`.
 
-In Settings, ⌘-click several keys on a deck page to give them one look or color together.
+In Settings, each deck's page has three tabs:
+
+- **Keys:** the deck as wide as the page. Click a key to give it an action and a look, in the editor below the deck. ⌘-click several keys to give them one look or color together.
+- **Layout:** hide keys you don't use, or, on your own decks, move, resize, add and remove keys.
+- **General:** the deck's look, appearance, key labels, and where on the screen it shows up.
 
 Per key, next to its action:
 
@@ -54,16 +58,16 @@ Per key, next to its action:
 
 ## Your own decks
 
-Settings → New Deck… starts from a blank grid or from a copy of any deck. A deck that ships with KeyCrate has Copy Deck on its page.
+Settings → New Deck… starts from a blank grid or from a copy of any deck. A deck that ships with KeyCrate has Copy Deck on its Layout tab.
 
 - **Keys sit where they sit on your keyboard:** a 3 × 3 grid is Q W E, A S D, Z X C, and a fourth row starts at 1. Keys past the rows take the next free one from 1–0, Q–P, A–L, Z–/.
-- **Editing:** drag a key to move it, or its corner to resize it. Snap to the grid, to ¼ key, or not at all.
-- **The palette:** above the deck. Drag an action onto a key, or between the keys of your own deck to make a new key with it.
+- **Editing:** on the Layout tab, drag a key to move it, or its corner to resize it. Snap to the grid, to ¼ key, or not at all.
+- **The palette:** above the deck on the Keys tab. Drag an action onto a key, or between the keys of your own deck to make a new key with it.
 - **Exact numbers:** X, Y, width and height, in keys. Half steps make the MacBook's small arrows, and a second part makes an L-shaped Enter.
 - **Key to press:** click it, then press the key that should press this one.
 - **Removing keys:** leaves gaps and holes, and the plate follows any shape: a cross, a C, a strip, an L in the corner of the screen.
 
-**Sharing:** Export… on a deck page saves its layout as a file. In New Deck…, Import a File… reads one back, or reads a keyboard from [keyboard-layout-editor.com](http://www.keyboard-layout-editor.com) (its Download JSON). Legends find their keys (Esc, Tab, Shift, letters, digits); any other legend takes the next free key.
+**Sharing:** Export… on a deck's Layout tab saves its layout as a file. In New Deck…, Import a File… reads one back, or reads a keyboard from [keyboard-layout-editor.com](http://www.keyboard-layout-editor.com) (its Download JSON). Legends find their keys (Esc, Tab, Shift, letters, digits); any other legend takes the next free key.
 
 Your decks are files in `~/.config/keycrate/layouts`, with each key's place and size in key units:
 
