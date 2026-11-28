@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		1AE710F5DCF1E0923BAFC2DF /* System.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0613C100DA1FCFB71877BE36 /* System.swift */; };
+		203D7491DAD4F9929E1EA66A /* skill in Resources */ = {isa = PBXBuildFile; fileRef = 9C992CAEB4946948DFF274D3 /* skill */; };
 		28D23B0E55FBF27490B99A0D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E388F2250C4019BA81B7E597 /* Assets.xcassets */; };
 		2C03DB4911068130F0D3D6C7 /* layouts in Resources */ = {isa = PBXBuildFile; fileRef = 12A144A3ED5D831DFEF0C561 /* layouts */; };
 		38067FD08AE69D8C080260AB /* Marketplace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 261D120CB781122A117EFA59 /* Marketplace.swift */; };
@@ -22,6 +23,7 @@
 		9CCDF1D858B3E084A8D8D120 /* tb in Frameworks */ = {isa = PBXBuildFile; productRef = FE6DED1E9D32BA6185597A5E /* tb */; };
 		9F7F5146622775940FAE7262 /* ExtensionHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 677AE7CA8F16F609306D98C1 /* ExtensionHost.swift */; };
 		A5218C8F82E07BD1B7D13FD6 /* KeyCrateApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3780081B409AE80A70DEC1CE /* KeyCrateApp.swift */; };
+		ACBD3C0656AB60C79042055E /* Command.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D082D8528CFC7861F74A1D6 /* Command.swift */; };
 		C62E612F88AC33BA49869C14 /* KeyLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3259EEF8599D5F498CA310EB /* KeyLabels.swift */; };
 		CEAB087F0A63A07AF5897561 /* config.json in Resources */ = {isa = PBXBuildFile; fileRef = 050AF50BC3E7CF348DE0277B /* config.json */; };
 		E528BC01A4421C04020BEE38 /* Outline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8683C7C95681D3E7E0AF73A3 /* Outline.swift */; };
@@ -57,6 +59,8 @@
 		8683C7C95681D3E7E0AF73A3 /* Outline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outline.swift; sourceTree = "<group>"; };
 		904BF6585FCBDF8797BD455E /* DeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckView.swift; sourceTree = "<group>"; };
 		96F4E220E20244C22D674B35 /* KeyCrateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyCrateTests.swift; sourceTree = "<group>"; };
+		9C992CAEB4946948DFF274D3 /* skill */ = {isa = PBXFileReference; lastKnownFileType = folder; name = skill; path = Resources/skill; sourceTree = SOURCE_ROOT; };
+		9D082D8528CFC7861F74A1D6 /* Command.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Command.swift; sourceTree = "<group>"; };
 		B84376E49E54DE793E391586 /* KeyCrateTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KeyCrateTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BDDE863AD8486BC55967DE22 /* KeyCrate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KeyCrate.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CFDAAB53E28E6CBF186A3FEA /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
@@ -84,6 +88,7 @@
 				E388F2250C4019BA81B7E597 /* Assets.xcassets */,
 				050AF50BC3E7CF348DE0277B /* config.json */,
 				12A144A3ED5D831DFEF0C561 /* layouts */,
+				9C992CAEB4946948DFF274D3 /* skill */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -136,6 +141,7 @@
 		FE7224BFB2B881BC39BBB961 /* KeyCrate */ = {
 			isa = PBXGroup;
 			children = (
+				9D082D8528CFC7861F74A1D6 /* Command.swift */,
 				3BAE077F2F66780B9D694F67 /* Deck.swift */,
 				E52A9FB3ABD83337A64EC62C /* DeckLabels.swift */,
 				531728E4B16ECA2C7551540B /* DeckPage.swift */,
@@ -246,6 +252,7 @@
 				28D23B0E55FBF27490B99A0D /* Assets.xcassets in Resources */,
 				CEAB087F0A63A07AF5897561 /* config.json in Resources */,
 				2C03DB4911068130F0D3D6C7 /* layouts in Resources */,
+				203D7491DAD4F9929E1EA66A /* skill in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -288,6 +295,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ACBD3C0656AB60C79042055E /* Command.swift in Sources */,
 				9805693D49212FD4BCE469F0 /* Deck.swift in Sources */,
 				76DF64121825CE30E56E2622 /* DeckLabels.swift in Sources */,
 				F240CF52A05ADA0B9727D609 /* DeckPage.swift in Sources */,

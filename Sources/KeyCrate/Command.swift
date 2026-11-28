@@ -1,0 +1,226 @@
+import AppKit
+import tb
+
+private let log = tb.Logger(subsystem: "app.KeyCrate", category: "command")
+
+/// The `keycrate` command line, for you and for AI assistants (the keycrate skill). It is the app's own binary:
+/// `KeyCrate.app/Contents/MacOS/KeyCrate set o system-stats/cpu`. The running app does the work, so the config has one
+/// writer and installing an extension always waits for your OK in KeyCrate.
+enum Command {
+    static let names: Set<String> = ["keys", "set", "clear", "extensions", "search", "install", "help"]
+    private static let request = Notification.Name("app.KeyCrate.command")
+    private static let reply = Notification.Name("app.KeyCrate.reply")
+
+    static let usage = """
+        keycrate keys [--level <id>]           what each key of your deck does
+        keycrate set <key> <action> [<target>] [--title <t>] [--color <#RRGGBB>] [--symbol <SF Symbol>] [--level <id>] [--<setting> <value>]
+            open <app, file or URL> · volumeUp · volumeDown · mute · input [<input source id>] · shell <command>
+            text <text or emoji> · level <id> · back · <extension>/<action> (see: keycrate extensions)
+        keycrate clear <key> [--level <id>]
+        keycrate extensions                    installed extensions, their actions and settings
+        keycrate search [<words>]              extensions in the marketplace
+        keycrate install <id>                  waits for your OK in KeyCrate
+        """
+
+    // MARK: Terminal side
+
+    /// Sends the command to the running app and prints its answer. Returns the exit code.
+    static func send(_ args: [String]) -> Int32 {
+        if args.first == "help" {
+            print(usage)
+            return 0
+        }
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: "app.KeyCrate").contains(where: { $0.processIdentifier != getpid() }) else {
+            FileHandle.standardError.write(Data("KeyCrate isn't running. Open it first: open -a KeyCrate\n".utf8))
+            return 1
+        }
+        final class Answer { var code: Int32?; var output = "" }
+        let answer = Answer()
+        let id = UUID().uuidString
+        let center = DistributedNotificationCenter.default()
+        let observer = center.addObserver(forName: reply, object: id, queue: nil) { note in
+            answer.output = note.userInfo?["output"] as? String ?? ""
+            answer.code = (note.userInfo?["code"] as? Int).map(Int32.init) ?? 1
+        }
+        center.postNotificationName(request, object: id, userInfo: ["args": args], deliverImmediately: true)
+        // Installing waits for you to click; everything else answers right away.
+        let deadline = Date().addingTimeInterval(args.first == "install" ? 600 : 10)
+        while answer.code == nil, Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
+        center.removeObserver(observer)
+        guard let code = answer.code else {
+            FileHandle.standardError.write(Data("KeyCrate didn't answer.\n".utf8))
+            return 1
+        }
+        let out = answer.output.hasSuffix("\n") || answer.output.isEmpty ? answer.output : answer.output + "\n"
+        (code == 0 ? FileHandle.standardOutput : FileHandle.standardError).write(Data(out.utf8))
+        return code
+    }
+
+    // MARK: App side
+
+    static func listen(store: Store) {
+        DistributedNotificationCenter.default().addObserver(forName: request, object: nil, queue: .main) { note in
+            guard let id = note.object as? String, let args = note.userInfo?["args"] as? [String] else { return }
+            log.info("command name=\(args.first ?? "", privacy: .public)") // never the arguments: they can be your text
+            Task { @MainActor in
+                let (code, output) = await run(args, store: store)
+                DistributedNotificationCenter.default().postNotificationName(reply, object: id, userInfo: ["code": code, "output": output],
+                                                                             deliverImmediately: true)
+            }
+        }
+    }
+
+    @MainActor static func run(_ args: [String], store: Store) async -> (Int, String) {
+        var positional: [String] = []
+        var options: [String: String] = [:]
+        var rest = args.dropFirst()[...]
+        while let arg = rest.popFirst() {
+            if arg.hasPrefix("--"), let value = rest.popFirst() { options[String(arg.dropFirst(2))] = value } else { positional.append(arg) }
+        }
+        do {
+            switch args.first {
+            case "keys": return (0, try keys(store, level: options["level"]))
+            case "set": return (0, try set(positional, options, store))
+            case "clear": return (0, try set(positional.prefix(1) + ["clear"], options, store))
+            case "extensions": return (0, extensions(store))
+            case "search": return (0, try await search(positional, store))
+            case "install": return try await install(positional.first, store)
+            default: return (1, usage)
+            }
+        } catch {
+            return (1, "\(error)")
+        }
+    }
+
+    /// The deck for the keyboard you type on, labeled in your language.
+    @MainActor private static func deck(_ store: Store) throws -> (id: String, layout: Layout) {
+        let id = store.config.deckShown(on: store.config.keyboard(typing: KeyboardType.current, types: store.layouts.compactMapValues(\.type)))
+        guard let file = store.layouts[id] else { throw ConfigError(description: "No deck \(id)") }
+        return (id, DeckLabels.layout(file, settings: store.config.deck(id)))
+    }
+
+    @MainActor private static func keys(_ store: Store, level: String?) throws -> String {
+        let (id, layout) = try deck(store)
+        if let level, store.config.level(level) == nil { throw ConfigError(description: "No level \(level). Levels: \(store.config.levels.map(\.id).joined(separator: ", "))") }
+        let actions = store.config.actions(in: layout, level: level)
+        let lines = layout.placed.compactMap { placed -> String? in
+            guard placed.key.isAssignable, let label = placed.key.label, let code = placed.key.code else { return nil }
+            return "\(label.uppercased())\t" + (actions[code].map { describe($0, store) } ?? "free")
+        }
+        return (["\(store.name(id)), the deck of the keyboard you type on" + (level.map { ", level \($0)" } ?? "")] + lines).joined(separator: "\n")
+    }
+
+    @MainActor private static func set(_ positional: [String], _ options: [String: String], _ store: Store) throws -> String {
+        guard positional.count >= 2 else { throw ConfigError(description: usage) }
+        let label = positional[0].lowercased()
+        guard store.layouts.values.contains(where: { $0.code(for: label) != nil }) || (try? deck(store).layout.code(for: label)) != nil else {
+            throw ConfigError(description: "No key \(label.uppercased()) on any deck. See: keycrate keys")
+        }
+        let kind = positional[1]
+        let target = positional.dropFirst(2).joined(separator: " ")
+        var action: KeyAction?
+        var known: Set<String> = ["title", "color", "symbol", "level"]
+        if kind == "clear" {
+            action = nil
+        } else if let slash = kind.firstIndex(of: "/") {
+            // The full id or its last part: system-stats/cpu is app.keycrate.system-stats/cpu.
+            let name = String(kind[..<slash])
+            guard let ext = store.extensions[name] ?? store.extensions.values.first(where: { $0.id.hasSuffix("." + name) }),
+                  let act = ext.action(String(kind[kind.index(after: slash)...])) else {
+                throw ConfigError(description: "No extension action \(kind). See: keycrate extensions")
+            }
+            let settings = Set(act.settings?.map(\.key) ?? [])
+            known.formUnion(settings)
+            action = KeyAction(action: .ext, target: "\(ext.id)/\(act.id)")
+            let given = options.filter { settings.contains($0.key) }
+            action?.settings = given.isEmpty ? nil : given
+        } else {
+            guard let k = KeyAction.Kind(rawValue: kind), k != .ext else {
+                throw ConfigError(description: "Unknown action \(kind).\n\(usage)")
+            }
+            if [.open, .shell, .text, .level].contains(k), target.isEmpty { throw ConfigError(description: "\(kind) needs a target.\n\(usage)") }
+            if k == .level, store.config.level(target) == nil { throw ConfigError(description: "No level \(target).") }
+            action = KeyAction(action: k, target: target.isEmpty ? nil : target)
+        }
+        if let unknown = options.keys.first(where: { !known.contains($0) }) { throw ConfigError(description: "Unknown option --\(unknown).") }
+        action?.title = options["title"]
+        action?.color = options["color"]
+        action?.symbol = options["symbol"]
+        if let level = options["level"] {
+            guard let i = store.config.levels.firstIndex(where: { $0.id == level }) else { throw ConfigError(description: "No level \(level).") }
+            store.config.levels[i].keys[label] = action
+        } else {
+            store.config.keys[label] = action
+        }
+        store.save()
+        return "\(label.uppercased()): " + (action.map { describe($0, store) } ?? "free")
+    }
+
+    @MainActor private static func extensions(_ store: Store) -> String {
+        let lines = store.extensions.values.sorted { $0.name < $1.name }.flatMap { ext in
+            ["\(ext.name) \(ext.version) (\(ext.id))"] + ext.actions.map { act in
+                "  \(ext.id)/\(act.id)\t\(act.name)" + (act.settings ?? []).map { " --\($0.key) <\($0.title)>" }.joined()
+            }
+        }
+        return lines.isEmpty ? "No extensions installed. See: keycrate search" : lines.joined(separator: "\n")
+    }
+
+    @MainActor private static func listings(_ store: Store) async throws -> [Listing] {
+        guard let registry = store.config.registry.flatMap(URL.init(string:)) else {
+            throw ConfigError(description: "No marketplace set up: \"registry\" in config.json is empty.")
+        }
+        return try await Marketplace.listings(from: registry)
+    }
+
+    @MainActor private static func search(_ words: [String], _ store: Store) async throws -> String {
+        let found = try await listings(store).filter { listing in
+            let text = [listing.id, listing.name, listing.description ?? ""].joined(separator: " ").lowercased()
+            return words.allSatisfy { text.contains($0.lowercased()) }
+        }
+        return found.isEmpty ? "Nothing found." : found.map { listing in
+            "\(listing.id)\t\(listing.name) \(listing.version)" + (listing.author.map { " by \($0)" } ?? "")
+                + (store.extensions[listing.id] != nil ? " (installed)" : "") + (listing.description.map { ": \($0)" } ?? "")
+        }.joined(separator: "\n")
+    }
+
+    /// Only after you click Install, whoever asked.
+    @MainActor private static func install(_ id: String?, _ store: Store) async throws -> (Int, String) {
+        guard let id, let listing = try await listings(store).first(where: { $0.id == id }) else {
+            throw ConfigError(description: "No extension \(id ?? "") in the marketplace. See: keycrate search")
+        }
+        let alert = NSAlert()
+        alert.messageText = "Install \(listing.name)?"
+        let needs = (listing.entitlements ?? []).map { $0.replacingOccurrences(of: "com.apple.security.", with: "") }
+        alert.informativeText = "Something asked KeyCrate to install this extension\(listing.author.map { " by \($0)" } ?? ""), "
+            + "for example your AI assistant through the keycrate command. It runs in its own sandbox"
+            + (needs.isEmpty ? "." : " and may use: \(needs.joined(separator: ", ")).")
+        alert.addButton(withTitle: "Install")
+        alert.addButton(withTitle: "Don't Install")
+        NSApp.activate()
+        guard alert.runModal() == .alertFirstButtonReturn else {
+            log.info("install declined id=\(id, privacy: .public)")
+            return (1, "Not installed: the user said no.")
+        }
+        try await Marketplace.install(listing)
+        store.load()
+        return (0, "Installed \(listing.name) \(listing.version)")
+    }
+
+    @MainActor private static func describe(_ action: KeyAction, _ store: Store) -> String {
+        let what: String = switch action.action {
+        case .open: "open \(action.target ?? "")"
+        case .volumeUp, .volumeDown, .mute, .back: action.action.rawValue
+        case .input: "input " + (action.target ?? "next")
+        case .shell: "shell \(action.target ?? "")"
+        case .text: "text \(action.target ?? "")"
+        case .level: "level \(action.target ?? "")"
+        case .ext:
+            if let ref = action.extensionRef, let ext = store.extensions[ref.id], let act = ext.action(ref.action) {
+                "\(ext.id)/\(act.id) (\(act.name), \(ext.name))" + (action.settings ?? [:]).sorted { $0.key < $1.key }.map { " --\($0.key) \($0.value)" }.joined()
+            } else {
+                "\(action.target ?? "") (not installed)"
+            }
+        }
+        return what + (action.title.map { ", titled \($0)" } ?? "")
+    }
+}

@@ -128,6 +128,7 @@ private struct GeneralPane: View {
     let preview: (String?) -> Void
     let hotkeyChanged: () -> Void
     @State private var sizing = false
+    @State private var skillAdded = FileManager.default.fileExists(atPath: FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/skills/keycrate/SKILL.md").path)
 
     var body: some View {
         Form {
@@ -185,9 +186,33 @@ private struct GeneralPane: View {
                     Button("Open config.json") { NSWorkspace.shared.open(Store.configURL) }
                 }
             }
+            Section {
+                LabeledContent("Claude Code") {
+                    Button(skillAdded ? "Added" : "Add the KeyCrate Skill", action: addSkill).disabled(skillAdded)
+                }
+            } header: {
+                Text("AI assistants")
+            } footer: {
+                Text("Then ask it: \u{201C}put CPU on O\u{201D}. It changes keys with the keycrate command, and installs extensions only after you click Install here. The command is \(Bundle.main.executablePath ?? "KeyCrate").")
+                    .textSelection(.enabled)
+            }
         }
         .formStyle(.grouped)
         .onChange(of: store.config.size) { if sizing { preview(store.config.deckShown(on: store.config.keyboard)) } }
+    }
+
+    /// Copies the bundled skill to ~/.claude/skills/keycrate, where Claude Code finds it.
+    private func addSkill() {
+        guard let source = Bundle.main.url(forResource: "SKILL", withExtension: "md", subdirectory: "skill/keycrate") else { return }
+        let dir = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/skills/keycrate")
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: dir.appending(path: "SKILL.md"))
+            try FileManager.default.copyItem(at: source, to: dir.appending(path: "SKILL.md"))
+            skillAdded = true
+        } catch {
+            NSSound.beep()
+        }
     }
 
     private var conflict: String? {
