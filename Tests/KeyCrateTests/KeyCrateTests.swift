@@ -217,3 +217,11 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(moved.normalized().placed.map(\.x) == [0, 2.5])
     #expect(moved.nextFreeKey()?.code == kVK_ANSI_1)
 }
+
+@Test func aFreshInstallShowsTheMacBookDeckOfYourKeyboardsShape() throws {
+    let config = try Store.decode(Config.self, from: resources.appending(path: "config.json"))
+    let types = ["dygma-raise": "ansi", "macbook-pro-us": "ansi", "macbook-pro-de": "iso"]
+    #expect(config.keyboard(typing: "ansi", types: types) == "macbook-pro-us", "not the Raise: most ANSI keyboards aren't one")
+    #expect(config.keyboard(typing: "iso", types: types) == "macbook-pro-de")
+    #expect(config.keyboard(typing: "jis", types: types) == "macbook-pro-us")
+}

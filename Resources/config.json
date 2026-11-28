@@ -1,7 +1,7 @@
 {
   "hotkey": "cmd+space",
-  "keyboard": "macbook-pro-de",
-  "keyboards": ["macbook-pro-de", "dygma-raise"],
+  "keyboard": "macbook-pro-us",
+  "keyboards": ["macbook-pro-us", "macbook-pro-de"],
   "size": 54,
   "hideUnassigned": false,
   "silent": false,
