@@ -50,6 +50,24 @@ Per key, next to its action:
 - `"look"`: this key's own look.
 - `"showLetter"` and `"showTitle"`: `false` hides them.
 
+## Your own decks
+
+Settings → New Deck… starts from a blank grid or from a copy of any deck. A deck that ships with KeyCrate has Copy Deck on its page.
+
+- **Keys sit where they sit on your keyboard:** a 3 × 3 grid is Q W E, A S D, Z X C, and a fourth row starts at 1. Keys past the rows take the next free one from 1–0, Q–P, A–L, Z–/.
+- **Editing:** drag a key to move it, or its corner to resize it. Snap to the grid, to ¼ key, or not at all.
+- **Exact numbers:** X, Y, width and height, in keys. Half steps make the MacBook's small arrows, and a second part makes an L-shaped Enter.
+- **Key to press:** click it, then press the key that should press this one.
+- **Removing keys:** leaves gaps and holes, and the plate follows any shape: a cross, a C, a strip, an L in the corner of the screen.
+
+Your decks are files in `~/.config/keycrate/layouts`, with each key's place and size in key units:
+
+```json
+{"name": "Hole in the middle", "keys": [
+  {"label": "Q", "code": 12, "x": 0, "y": 0}, {"label": "W", "code": 13, "x": 1, "y": 0, "width": 2}
+]}
+```
+
 ## Levels
 
 More keys behind one key, like a Stream Deck folder or a Bazecor layer. A level key opens a level, and Back returns to the main level. A level can also have its own shortcut that opens the deck right on it, like `"hotkey": "ctrl+cmd+space"`.

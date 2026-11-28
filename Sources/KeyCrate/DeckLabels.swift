@@ -1,11 +1,13 @@
+import Carbon
 import Foundation
 
 /// Which input source a deck's keycaps follow: the one you picked, the built-in keyboard's own keycaps, or the one
 /// you type with. Apple's built-in keyboards report their keycaps' language; other keyboards, like the Raise, don't.
 @MainActor enum DeckLabels {
     static func layout(_ layout: Layout, settings: DeckSettings) -> Layout {
-        guard let shape = layout.type.flatMap(KeyboardShape.init(rawValue:)) else { return layout }
-        let source = settings.labels ?? builtInSource(for: shape) ?? KeyLabels.currentInputSourceID
+        // A free deck (no shape of its own) is typed on the keyboard in use.
+        guard let shape = layout.type.flatMap(KeyboardShape.init(rawValue:)) ?? KeyboardShape(keyboardType: Int(LMGetKbdType())) else { return layout }
+        let source = settings.labels ?? (layout.type == nil ? nil : builtInSource(for: shape)) ?? KeyLabels.currentInputSourceID
         let labels = KeyLabels.labels(inputSourceID: source, keyboard: shape)
         return labels.isEmpty ? layout : layout.relabeled(labels)
     }

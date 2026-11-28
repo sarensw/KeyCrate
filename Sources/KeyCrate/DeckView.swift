@@ -109,14 +109,20 @@ struct DeckView: View {
     var solo = false               // one key on its own (silent mode's shelf)
     var dimmed: Set<String> = []   // Settings: hidden keys, faded instead of gone, so you can bring them back
     var levels: [Level] = []
-    var selected: Int? = nil
-    var onTap: ((Key) -> Void)? = nil
+    var selected: Int? = nil                       // Settings: the selected key, by its index in `layout.placed`
+    var onTap: ((Int) -> Void)? = nil
+    var snap = 0.25                                // Settings: dragged keys land on multiples of this; 0 = anywhere
+    var onMove: ((Int, CGPoint) -> Void)? = nil    // Settings: a key was dragged to this x, y in key units
+    var onResize: ((Int, CGSize) -> Void)? = nil   // Settings: the selected key's corner was dragged to this size
     @Environment(\.colorScheme) var scheme
+    @State private var drag: (index: Int, by: CGSize)?
+    @State private var resize: (index: Int, by: CGSize)?
 
     var body: some View {
         let m = DeckMetrics(unit: unit)
         let dark = appearance == .dark || (appearance == .system && scheme == .dark)
-        let keys = layout.placed.filter(isShown)
+        let shown = layout.placed.indices.filter { isShown(layout.placed[$0]) }
+        let keys = shown.map { layout.placed[$0] }
         // Trimmed to the keys that show: hidden ones on the edge leave no empty space, so the deck stays centered.
         let placed = keys.map(m.frame) + keys.compactMap { $0.extra.map(m.frame) }
         let shift = CGPoint(x: (placed.map(\.minX).min() ?? 0) - m.margin - m.pad, y: (placed.map(\.minY).min() ?? 0) - m.margin - m.pad)
@@ -135,19 +141,68 @@ struct DeckView: View {
                 let outline = extras[i].map {
                     Outline.path([frame, $0], radius: unit * 0.16).offsetBy(dx: -frame.minX, dy: -frame.minY)
                 }
-                KeyCap(key: key, action: key.code.flatMap { actions[$0] }, size: frame.size, unit: unit, gap: m.gap,
+                let size = resize?.index == shown[i] ? m.frame(CGRect(origin: .zero, size: newSize(shown[i], m))).size : frame.size
+                KeyCap(key: key, action: key.code.flatMap { actions[$0] }, size: size, unit: unit, gap: m.gap,
                        look: key.code.flatMap { actions[$0]?.look } ?? look, dark: dark, system: system,
                        extensionAction: key.code.flatMap { actions[$0]?.extensionRef }.flatMap { extensions[$0.id]?.action($0.action) },
                        // Live values belong to extension keys: on another level, the same letter does something else.
                        live: key.code.flatMap { actions[$0] }?.action == .ext ? key.label.flatMap { live[$0.lowercased()] } : nil,
-                       selected: selected != nil && key.code == selected, solo: solo, outline: outline,
+                       selected: selected == shown[i], solo: solo, outline: outline,
                        level: key.code.flatMap { actions[$0] }.flatMap { action in levels.first { $0.id == action.target && action.action == .level } })
                     .opacity(key.label.map { dimmed.contains($0.lowercased()) } == true ? 0.3 : 1)
+                    .overlay(alignment: .bottomTrailing) {
+                        if onResize != nil, selected == shown[i] { // drag the corner to resize
+                            Circle().fill(Color.accentColor)
+                                .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                                .frame(width: 11, height: 11)
+                                .offset(x: 4, y: 4)
+                                .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                                    .onChanged { resize = (shown[i], $0.translation) }
+                                    .onEnded { _ in
+                                        let to = newSize(shown[i], m)
+                                        resize = nil
+                                        onResize?(shown[i], to)
+                                    })
+                        }
+                    }
                     .offset(x: frame.minX, y: frame.minY)
-                    .onTapGesture { onTap?(key) }
+                    .offset(drag?.index == shown[i] ? offset(to: target(shown[i], m), from: keys[i], m) : .zero)
+                    .zIndex(drag?.index == shown[i] ? 1 : 0)
+                    .onTapGesture { onTap?(shown[i]) }
+                    .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                        .onChanged { drag = (shown[i], $0.translation) }
+                        .onEnded { _ in
+                            let to = target(shown[i], m)
+                            drag = nil
+                            onMove?(shown[i], to)
+                        }, including: onMove == nil ? .subviews : .all)
             }
         }
         .frame(width: width, height: height, alignment: .topLeading)
+    }
+
+    /// Where the dragged key lands, in key units, on the snap steps.
+    private func target(_ index: Int, _ m: DeckMetrics) -> CGPoint {
+        let key = layout.placed[index]
+        let by = drag?.index == index ? drag!.by : .zero
+        func land(_ from: Double, _ points: CGFloat) -> Double {
+            let to = from + points / m.pitch
+            return snap > 0 ? (to / snap).rounded() * snap : (to * 100).rounded() / 100
+        }
+        return CGPoint(x: land(key.x, by.width), y: land(key.y, by.height))
+    }
+
+    /// The resized key's width and height, in key units, on the snap steps.
+    private func newSize(_ index: Int, _ m: DeckMetrics) -> CGSize {
+        let key = layout.placed[index]
+        let by = resize?.index == index ? resize!.by : .zero
+        let step = snap > 0 ? snap : 0.01
+        func land(_ from: Double, _ points: CGFloat) -> Double { max(step, ((from + points / m.pitch) / step).rounded() * step) }
+        return CGSize(width: land(key.w, by.width), height: land(key.h, by.height))
+    }
+
+    private func offset(to target: CGPoint, from key: PlacedKey, _ m: DeckMetrics) -> CGSize {
+        CGSize(width: (target.x - key.x) * m.pitch, height: (target.y - key.y) * m.pitch)
     }
 
     private func isShown(_ placed: PlacedKey) -> Bool {

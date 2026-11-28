@@ -1,0 +1,77 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "srgb:0.10980,0.11373,0.13333,1.00000",
+      "srgb:0.04314,0.04706,0.05490,1.00000"
+    ],
+    "orientation" : {
+      "start" : {
+        "x" : 0.5,
+        "y" : 0
+      },
+      "stop" : {
+        "x" : 0.5,
+        "y" : 1
+      }
+    }
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "fill" : {
+            "solid" : "srgb:0.78431,0.20784,0.18039,1.00000"
+          },
+          "glass" : true,
+          "image-name" : "red.png",
+          "name" : "red"
+        },
+        {
+          "fill" : {
+            "solid" : "srgb:0.96078,0.76863,0.00000,1.00000"
+          },
+          "glass" : true,
+          "image-name" : "yellow.png",
+          "name" : "yellow"
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "lit",
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 0.85
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    },
+    {
+      "layers" : [
+        {
+          "fill" : {
+            "solid" : "srgb:0.14510,0.14902,0.16863,1.00000"
+          },
+          "glass" : false,
+          "image-name" : "keys.png",
+          "name" : "keys"
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "keys",
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0
+      },
+      "specular" : false,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}
