@@ -58,6 +58,7 @@ Settings → New Deck… starts from a blank grid or from a copy of any deck. A 
 
 - **Keys sit where they sit on your keyboard:** a 3 × 3 grid is Q W E, A S D, Z X C, and a fourth row starts at 1. Keys past the rows take the next free one from 1–0, Q–P, A–L, Z–/.
 - **Editing:** drag a key to move it, or its corner to resize it. Snap to the grid, to ¼ key, or not at all.
+- **The palette:** above the deck. Drag an action onto a key, or between the keys of your own deck to make a new key with it.
 - **Exact numbers:** X, Y, width and height, in keys. Half steps make the MacBook's small arrows, and a second part makes an L-shaped Enter.
 - **Key to press:** click it, then press the key that should press this one.
 - **Removing keys:** leaves gaps and holes, and the plate follows any shape: a cross, a C, a strip, an L in the corner of the screen.
