@@ -1,0 +1,282 @@
+import AppKit
+import SwiftUI
+import tb
+
+private let log = tb.Logger(subsystem: "app.KeyCrate", category: "lifecycle")
+
+@main
+struct KeyCrateApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var app
+
+    var body: some Scene {
+        MenuBarExtra("KeyCrate", systemImage: "keyboard") {
+            Button("Show Deck (\(app.deck.hotkey))") { app.show() }
+            Button("Settings…") { app.openSettings() }
+            Divider()
+            Button("Quit KeyCrate") { NSApp.terminate(nil) }
+        }
+    }
+}
+
+/// Borderless panels refuse key status by default; the deck needs it to receive key presses.
+final class Panel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    // Closing hands key focus back to whoever held it before the deck. With another app on the same hotkey
+    // (Raycast on ⌘Space), that is its hidden window and your typing goes nowhere. KeyCrate can't fix that from
+    // here: macOS refuses its activation, so the cure is a hotkey nobody else uses (README).
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let store = Store()
+    let deck = Deck()
+    private let host = ExtensionHost()
+    private var panel: Panel!
+    private var settings: NSWindow?
+    private var registeredHotkey: String?
+    private var lingering = false               // silent mode: the shelf still shows the key, but your typing is back in your app
+    private var holding = false                 // a key ran with Shift down: the deck stays until Shift comes up
+    private var pendingHide: DispatchWorkItem?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Non-activating: the app you came from stays frontmost, so focus returns to it on close.
+        panel = Panel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hidesOnDeactivate = false
+        panel.contentView = NSHostingView(rootView: PanelView(deck: deck) { [weak self] in self?.settingsFromDeck() })
+        signal(SIGPIPE, SIG_IGN) // an extension that quits early must not take KeyCrate down with it
+        host.onMessage = { [weak self] in self?.received($0) }
+        NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            guard let self, !lingering else { return }
+            hide()
+        }
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+            guard let self, panel.isVisible else { return event }
+            if event.type == .flagsChanged {
+                if holding, !event.modifierFlags.contains(.shift) { hide() } // done with the repeated presses
+                return event
+            }
+            // A key that never shows up here (Escape?) was taken before KeyCrate got it, e.g. by another app's event tap.
+            log.debug("deck received code=\(event.keyCode, privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public)")
+            guard panel.isKeyWindow else { return event }
+            press(event)
+            return nil
+        }
+        HotKey.onPress = { [weak self] in self?.toggle() }
+        reload()
+        prepare(keyboard: store.config.keyboard) // warm up: the first ⌘Space shouldn't pay for SwiftUI's first layout
+        log.info("launched")
+        if CommandLine.arguments.contains("--show") { show() } // dev: open without the hotkey
+        if CommandLine.arguments.contains("--settings") { openSettings() }
+        // dev: `--show --press r` presses R a second later, without touching the keyboard
+        if let i = CommandLine.arguments.firstIndex(of: "--press"), let label = CommandLine.arguments.dropFirst(i + 1).first,
+           let code = deck.layout.code(for: label),
+           let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                                        context: nil, characters: label, charactersIgnoringModifiers: label, isARepeat: false, keyCode: UInt16(code)) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.postEvent(event, atStart: false) }
+        }
+    }
+
+    /// Cheap enough (a few small JSON files) to run on every open, so edits apply without a restart.
+    private func reload() {
+        store.load()
+        deck.message = store.error // keeps showing the last good keyboard and actions
+        if store.config.hotkey != registeredHotkey { registerHotkey() }
+    }
+
+    private func registerHotkey() {
+        let config = store.config
+        let layout = store.layouts[config.keyboard] ?? store.layouts.values.first
+        let ok = layout.flatMap { config.parsedHotkey(in: $0) }.map { HotKey.register(code: $0.code, modifiers: $0.modifiers) } ?? false
+        registeredHotkey = config.hotkey
+        deck.hotkey = ok ? config.hotkey : "\(config.hotkey) unavailable"
+        log.info("hotkey combo=\(config.hotkey, privacy: .public) registered=\(ok, privacy: .public)")
+    }
+
+    /// Puts a keyboard on the deck and fits the panel to the screen.
+    private func prepare(keyboard id: String) {
+        guard let layout = store.layouts[id] else { return say("Keyboard \"\(id)\" not found") }
+        deck.keyboard = id
+        deck.layout = layout
+        deck.actions = store.config.actions(in: layout)
+        deck.hideUnassigned = store.config.hideUnassigned
+        deck.silent = store.config.silent
+        deck.extensions = store.extensions
+        deck.system = .read()
+        fit()
+    }
+
+    /// Sizes the panel to what it shows, the keyboard or silent mode's shelf, and centers it.
+    private func fit() {
+        deck.unit = store.config.size
+        panel.hasShadow = deck.showsShelf || !deck.hideUnassigned // floating keys cast their own shadows
+        let view = panel.contentView!
+        // SwiftUI applies deck changes on its next pass; without this, fittingSize measures the last state
+        // and the panel then grows from its top-left corner, off center.
+        view.layoutSubtreeIfNeeded()
+        var size = view.fittingSize
+        guard let screen = NSScreen.main?.visibleFrame else { return }
+        let scale = min(1, screen.width * 0.95 / size.width, screen.height * 0.9 / size.height)
+        if scale < 1 { // never bigger than the screen, e.g. a big key size on the laptop display
+            deck.unit *= scale
+            view.layoutSubtreeIfNeeded()
+            size = view.fittingSize
+        }
+        panel.setContentSize(size)
+        panel.setFrameOrigin(NSPoint(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2))
+    }
+
+    /// The keyboard to show for a physical keyboard type, among the ones you own.
+    private func keyboard(typing type: String?) -> String {
+        store.config.keyboard(typing: type, types: store.layouts.compactMapValues(\.type))
+    }
+
+    private func toggle() {
+        panel.isKeyWindow ? hide() : show() // a lingering shelf isn't key: the hotkey opens a fresh one
+    }
+
+    func show() {
+        let start = ContinuousClock.now
+        hide() // fresh every time, e.g. when the shelf is still showing the last key
+        reload()
+        let type = KeyboardType.current
+        prepare(keyboard: keyboard(typing: type))
+        panel.makeKeyAndOrderFront(nil)
+        startExtensions()
+        let ms = (ContinuousClock.now - start) / .milliseconds(1)
+        log.info("deck shown keyboard=\(self.deck.keyboard, privacy: .public) type=\(type ?? "unknown", privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public) ms=\(ms, privacy: .public)")
+    }
+
+    private func hide() {
+        pendingHide?.cancel()
+        lingering = false
+        holding = false
+        guard panel.isVisible else { return }
+        panel.orderOut(nil)
+        host.stopAll()
+        deck.live = [:]
+        deck.pressed = nil
+        log.info("deck hidden")
+    }
+
+    private func hide(after seconds: Double) {
+        pendingHide?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.hide() }
+        pendingHide = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    /// Silent mode: the shelf stays on screen a moment longer, but your typing goes back to your app right away.
+    private func handBack() {
+        lingering = true // losing key status must not close the shelf early
+        panel.orderOut(nil)
+        panel.orderFrontRegardless()
+    }
+
+    /// A toast on the deck. Silent mode's shelf has no room for one, so the keyboard comes back with it.
+    private func say(_ message: String) {
+        deck.message = message
+        if deck.silent { fit() }
+    }
+
+    private func settingsFromDeck() {
+        hide()
+        openSettings()
+    }
+
+    /// Tells each extension which of its actions sit on the keys of the keyboard on screen.
+    private func startExtensions() {
+        for (label, action) in store.config.keys {
+            guard let ref = action.extensionRef, deck.layout.code(for: label) != nil, let ext = store.extensions[ref.id] else { continue }
+            host.send(ext, ["event": "appear", "key": label, "action": ref.action, "settings": action.settings ?? [:]])
+        }
+    }
+
+    private func received(_ message: ExtensionMessage) {
+        if let target = message.open { Actions.open(target) } // also after the press closed the deck
+        guard panel.isVisible else { return }
+        var live = deck.live[message.key] ?? Live()
+        if let title = message.title { live.title = title }
+        if let symbol = message.symbol { live.symbol = symbol }
+        if let level = message.level { live.level = level }
+        deck.live[message.key] = live
+    }
+
+    private func press(_ event: NSEvent) {
+        let code = Int(event.keyCode)
+        if code == 53 { return hide() } // esc
+        if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "," {
+            return settingsFromDeck() // ⌘, like every Mac app's settings
+        }
+        // Each key press knows its keyboard; follow it if the deck guessed another one.
+        if let raw = event.cgEvent?.getIntegerValueField(.keyboardEventKeyboardType), let type = KeyboardType.name(Int(raw)) {
+            let id = keyboard(typing: type)
+            if id != deck.keyboard {
+                prepare(keyboard: id)
+                log.info("deck switched keyboard=\(id, privacy: .public) type=\(type, privacy: .public)")
+            }
+        }
+        guard let action = deck.actions[code] else {
+            // The shelf shows the key you hit, without an action: nothing ran, try another.
+            if deck.showsShelf, deck.layout.keys.contains(where: { $0.code == code }) {
+                deck.pressed = code
+                return
+            }
+            return say("Key code \(code) has no action") // also how layout authors find codes
+        }
+        let ref = action.extensionRef
+        let ext = ref.flatMap { store.extensions[$0.id] }
+        // Every key closes the deck, unless Shift is down: then it stays for more presses (volume, moving windows)
+        // until Shift comes up. Holding the key repeats it.
+        let held = event.modifierFlags.contains(.shift)
+        if event.isARepeat, !held { return }
+        if let ref {
+            guard let ext, let label = deck.layout.keys.first(where: { $0.code == code })?.label?.lowercased() else {
+                return say("Extension \(ref.id) is not installed")
+            }
+            // Before hiding: closing the deck closes the extension's stdin, and the press must get there first.
+            host.send(ext, ["event": "press", "key": label, "action": ref.action, "settings": action.settings ?? [:]])
+        }
+        if deck.showsShelf { deck.pressed = code }
+        if held {
+            holding = true
+        } else if deck.showsShelf {
+            handBack()
+            hide(after: 0.5)
+        } else {
+            hide()
+        }
+        Actions.run(action)
+        if held || deck.showsShelf { deck.system = .read() } // what's still on screen shows the result: volume, muted, the new layout
+        log.info("action ran kind=\(action.action.rawValue, privacy: .public) held=\(held, privacy: .public) shelf=\(self.deck.showsShelf, privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public)")
+    }
+
+    /// Settings' size slider shows the real deck while dragging; nil hides it again.
+    private func preview(keyboard id: String?) {
+        guard let id else { return panel.orderOut(nil) }
+        prepare(keyboard: id)
+        panel.orderFrontRegardless()
+    }
+
+    func openSettings() {
+        reload()
+        if settings == nil {
+            let view = SettingsView(store: store) { [weak self] in self?.preview(keyboard: $0) }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.title = "KeyCrate Settings"
+            window.isReleasedWhenClosed = false
+            window.setContentSize(NSSize(width: 860, height: 820))
+            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
+                NSApp.setActivationPolicy(.accessory) // back to menu bar only
+            }
+            window.center()
+            settings = window
+        }
+        // A regular app while Settings is open: Dock icon, ⌘Tab, and the Edit menu text fields need for ⌘C/⌘V.
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+        settings?.makeKeyAndOrderFront(nil)
+    }
+}

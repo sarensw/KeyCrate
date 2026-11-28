@@ -1,0 +1,73 @@
+name: KeyCrate
+options:
+  bundleIdPrefix: app
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    # ponytail: Swift 5 mode, Carbon/CoreAudio globals fight strict concurrency. Move to 6 when the prototype settles.
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+packages:
+  TailBeatKit:
+    url: https://github.com/tailbeat/tailbeatkit
+    from: 2.0.0
+targets:
+  KeyCrate:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/KeyCrate
+      - path: Resources/config.json
+        buildPhase: resources
+      - path: Resources/layouts
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: TailBeatKit
+        product: tb
+    info:
+      path: Info.plist
+      properties:
+        LSUIElement: true # menu bar only, no Dock icon
+    settings:
+      base:
+        ENABLE_USER_SCRIPT_SANDBOXING: NO # the extensions phase reads Extensions/ and writes into the bundle
+    postBuildScripts:
+      - name: Build the bundled extensions
+        basedOnDependencyAnalysis: false
+        script: |
+          # Each extension: one Swift file, compiled and signed into the App Sandbox
+          # (see .claude/skills/keycrate-extension/SKILL.md). Xcode signs the app after this phase.
+          # ponytail: host architecture only; compile per arch + lipo once Intel Macs matter.
+          set -e
+          for src in "$SRCROOT"/Extensions/*/; do
+            id=$(plutil -extract id raw "$src/manifest.json")
+            exe=$(plutil -extract executable raw "$src/manifest.json")
+            dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Extensions/$(basename "$src")"
+            mkdir -p "$dest"
+            cp "$src/manifest.json" "$dest/"
+            xcrun swiftc -O -sdk "$SDKROOT" "$src/main.swift" -o "$dest/$exe" \
+              -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$src/Info.plist"
+            codesign --force --sign - --entitlements "$src/sandbox.entitlements" --identifier "$id" "$dest/$exe"
+          done
+    scheme:
+      testTargets: [KeyCrateTests]
+  KeyCrateTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/KeyCrateTests
+    dependencies:
+      - target: KeyCrate
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/KeyCrate.app/Contents/MacOS/KeyCrate"
+        BUNDLE_LOADER: "$(TEST_HOST)"

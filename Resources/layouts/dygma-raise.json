@@ -1,0 +1,13 @@
+{
+  "name": "Dygma Raise (US)",
+  "type": "ansi",
+  "author": "KeyCrate, positions from Dygma Bazecor",
+  "rows": [
+    [{"label": "esc", "code": 53}, {"label": "1", "code": 18}, {"label": "2", "code": 19}, {"label": "3", "code": 20}, {"label": "4", "code": 21}, {"label": "5", "code": 23}, {"label": "6", "code": 22}, {"label": "7", "code": 26, "gap": 1.06}, {"label": "8", "code": 28}, {"label": "9", "code": 25}, {"label": "0", "code": 29}, {"label": "-", "code": 27}, {"label": "=", "code": 24}, {"label": "⌫", "code": 51, "width": 1.82}],
+    [{"label": "⇥", "code": 48, "width": 1.55}, {"label": "Q", "code": 12}, {"label": "W", "code": 13}, {"label": "E", "code": 14}, {"label": "R", "code": 15}, {"label": "T", "code": 17}, {"label": "Y", "code": 16, "gap": 1.15}, {"label": "U", "code": 32}, {"label": "I", "code": 34}, {"label": "O", "code": 31}, {"label": "P", "code": 35}, {"label": "[", "code": 33}, {"label": "]", "code": 30}, {"label": "⏎", "code": 36, "width": 1.18}],
+    [{"label": "⇪", "code": 57, "width": 1.82}, {"label": "A", "code": 0}, {"label": "S", "code": 1}, {"label": "D", "code": 2}, {"label": "F", "code": 3}, {"label": "G", "code": 5}, {"label": "H", "code": 4, "gap": 1.19}, {"label": "J", "code": 38}, {"label": "K", "code": 40}, {"label": "L", "code": 37}, {"label": ";", "code": 41}, {"label": "'", "code": 39}, {"label": "\\", "code": 42, "width": 1.87}],
+    [{"label": "⇧", "code": 56, "width": 2.09}, {"label": "Z", "code": 6}, {"label": "X", "code": 7}, {"label": "C", "code": 8}, {"label": "V", "code": 9}, {"label": "B", "code": 11}, {"label": "N", "code": 45, "gap": 1.39}, {"label": "M", "code": 46}, {"label": ",", "code": 43}, {"label": ".", "code": 47}, {"label": "/", "code": 44}, {"label": "⇧", "code": 60, "width": 2.4}],
+    [{"label": "⌃", "code": 59, "width": 1.15}, {"label": "⌘", "code": 55, "width": 1.15, "gap": 0.01}, {"label": "⌥", "code": 58, "width": 1.15}, {"label": "space", "code": 49, "width": 1.87}, {"label": "space", "code": 49, "width": 1.36}, {"label": "space", "code": 49, "width": 1.13, "gap": 1.69}, {"label": "space", "code": 49, "width": 1.87}, {"label": "⌥", "code": 61, "width": 1.13}, {"label": "⌘", "code": 54, "width": 1.13}, {"label": "☰", "width": 1.13}, {"label": "⌃", "code": 62, "width": 1.13}],
+    [{"label": "⌫", "code": 51, "width": 1.99, "gap": 3.73}, {"label": "⏎", "code": 36}, {"label": "fn", "gap": 1.69}, {"label": "⌦", "code": 117, "width": 1.84}]
+  ]
+}

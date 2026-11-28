@@ -1,0 +1,12 @@
+{
+  "id": "app.keycrate.system-stats",
+  "name": "System Stats",
+  "version": "1.0.0",
+  "author": "KeyCrate",
+  "description": "Live CPU and memory usage on a key. Press to open Activity Monitor.",
+  "executable": "system-stats",
+  "actions": [
+    { "id": "cpu", "name": "CPU usage", "symbol": "cpu" },
+    { "id": "memory", "name": "Memory used", "symbol": "memorychip" }
+  ]
+}
