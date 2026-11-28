@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lingering = false               // silent mode: the shelf still shows the key, but your typing is back in your app
     private var holding = false                 // a key ran with Shift down: the deck stays until Shift comes up
     private var pendingHide: DispatchWorkItem?
+    private var levelHotkeys: [UInt32: String] = [:]  // hotkey id → the level it opens
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Non-activating: the app you came from stays frontmost, so focus returns to it on close.
@@ -67,11 +68,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             press(event)
             return nil
         }
-        HotKey.onPress = { [weak self] in self?.toggle() }
+        HotKey.onPress = { [weak self] id in
+            guard let self else { return }
+            if let level = levelHotkeys[id] { panel.isKeyWindow && deck.level?.id == level ? hide() : show(level: level) } else { toggle() }
+        }
         reload()
         prepare(keyboard: store.config.keyboard) // warm up: the first ⌘Space shouldn't pay for SwiftUI's first layout
         log.info("launched")
-        if CommandLine.arguments.contains("--show") { show() } // dev: open without the hotkey
+        if CommandLine.arguments.contains("--show") { // dev: open without the hotkey; `--level emoji` on a level
+            show(level: CommandLine.arguments.firstIndex(of: "--level").flatMap { CommandLine.arguments.dropFirst($0 + 1).first })
+        }
         if CommandLine.arguments.contains("--settings") { openSettings() }
         // dev: `--show --press r` presses R a second later, without touching the keyboard
         if let i = CommandLine.arguments.firstIndex(of: "--press"), let label = CommandLine.arguments.dropFirst(i + 1).first,
@@ -96,6 +102,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registeredHotkey = config.hotkey
         deck.hotkey = ok ? config.hotkey : "\(config.hotkey) unavailable"
         log.info("hotkey combo=\(config.hotkey, privacy: .public) registered=\(ok, privacy: .public)")
+        // Levels with their own shortcut open the deck right on them.
+        for id in levelHotkeys.keys { HotKey.unregister(id: id) }
+        levelHotkeys = [:]
+        for (i, level) in config.levels.enumerated() {
+            guard let hotkey = level.hotkey, let layout, let parsed = Config.parse(hotkey, in: layout) else { continue }
+            let id = UInt32(2 + i)
+            if HotKey.register(id: id, code: parsed.code, modifiers: parsed.modifiers) { levelHotkeys[id] = level.id }
+            log.info("level hotkey level=\(level.id, privacy: .public) combo=\(hotkey, privacy: .public)")
+        }
     }
 
     /// Puts a keyboard on the deck and fits the panel to the screen.
@@ -103,7 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let layout = store.layouts[id] else { return say("Keyboard \"\(id)\" not found") }
         deck.keyboard = id
         deck.layout = layout
-        deck.actions = store.config.actions(in: layout)
+        deck.levels = store.config.levels
+        deck.actions = store.config.actions(in: layout, level: deck.level?.id)
         deck.hideUnassigned = store.config.hideUnassigned
         let settings = store.config.deck(id)
         deck.look = settings.look ?? store.config.look
@@ -150,10 +166,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.isKeyWindow ? hide() : show() // a lingering shelf isn't key: the hotkey opens a fresh one
     }
 
-    func show() {
+    func show(level: String? = nil) {
         let start = ContinuousClock.now
         hide() // fresh every time, e.g. when the shelf is still showing the last key
         reload()
+        deck.level = store.config.level(level)
         let type = KeyboardType.current
         prepare(keyboard: store.config.deckShown(on: keyboard(typing: type)))
         panel.makeKeyAndOrderFront(nil)
@@ -171,6 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         host.stopAll()
         deck.live = [:]
         deck.pressed = nil
+        deck.level = nil
         log.info("deck hidden")
     }
 
@@ -239,6 +257,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return say("Key code \(code) has no action") // also how layout authors find codes
         }
+        switch action.action { // levels change what the deck shows; it stays open
+        case .level:
+            guard let level = store.config.level(action.target) else { return say("Level \"\(action.target ?? "")\" not found") }
+            return open(level: level)
+        case .back:
+            return open(level: nil)
+        default:
+            break
+        }
         let ref = action.extensionRef
         let ext = ref.flatMap { store.extensions[$0.id] }
         // Every key closes the deck, unless Shift is down: then it stays for more presses (volume, moving windows)
@@ -261,9 +288,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             hide()
         }
+        if action.action == .text, let text = action.target { type(text, held: held) }
         Actions.run(action)
         if held || deck.showsShelf { deck.system = .read() } // what's still on screen shows the result: volume, muted, the new layout
         log.info("action ran kind=\(action.action.rawValue, privacy: .public) held=\(held, privacy: .public) shelf=\(self.deck.showsShelf, privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public)")
+    }
+
+    /// Shows a level's keys, or the main level's.
+    private func open(level: Level?) {
+        deck.level = level
+        deck.actions = store.config.actions(in: deck.layout, level: level?.id)
+        if deck.hideUnassigned { fit() } // another level, another shape
+        log.info("level opened id=\(level?.id ?? "main", privacy: .public)")
+    }
+
+    /// Into the app in front: right away while Shift keeps the deck open, else once the deck has handed the keyboard back.
+    /// Without Accessibility access the text waits on the clipboard, and macOS asks for access once.
+    private func type(_ text: String, held: Bool) {
+        guard Typist.trusted else {
+            Typist.copy(text)
+            Typist.askForAccess()
+            log.info("text copied accessibility=false")
+            return
+        }
+        if held {
+            Typist.type(text, to: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { Typist.type(text, to: nil) }
+        }
     }
 
     /// Settings' size slider shows the real deck while dragging; nil hides it again.

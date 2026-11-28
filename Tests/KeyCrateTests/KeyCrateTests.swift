@@ -166,3 +166,20 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     let raycast = try #require(HotkeyConflicts.parse("Command-49"))
     #expect(raycast.code == 49 && raycast.modifiers == UInt32(cmdKey))
 }
+
+@Test func levelsHideMoreKeysBehindOneKey() throws {
+    // A config from before levels gets the Emoji level, behind D when D is free.
+    let old = try JSONDecoder().decode(Config.self, from: Data(#"{"keys": {"c": {"action": "mute"}}}"#.utf8))
+    #expect(old.levels.map(\.id) == ["emoji"] && old.keys["d"] == KeyAction(action: .level, target: "emoji"))
+    let taken = try JSONDecoder().decode(Config.self, from: Data(#"{"keys": {"d": {"action": "mute"}}}"#.utf8))
+    #expect(taken.keys["d"]?.action == .mute, "D already does something: left alone")
+    // The ready-made Emoji level: 20 emojis on letters, D goes back.
+    #expect(Level.emoji.keys.values.filter { $0.action == .text }.count == 20 && Level.emoji.keys["d"]?.action == .back)
+    // A level's own keys, and the main level's where it says so.
+    let layout = try Store.decode(Layout.self, from: resources.appending(path: "layouts/dygma-raise.json"))
+    var config = old
+    #expect(config.actions(in: layout, level: "emoji")[kVK_ANSI_C] == nil, "C mutes on main, nothing on Emoji")
+    config.levels[0].fallThrough = true
+    #expect(config.actions(in: layout, level: "emoji")[kVK_ANSI_C]?.action == .mute)
+    #expect(config.actions(in: layout, level: "emoji")[kVK_ANSI_Q] == KeyAction(action: .text, target: "😂"))
+}

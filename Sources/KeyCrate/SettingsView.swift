@@ -52,7 +52,7 @@ struct SettingsView: View {
                 switch page ?? .general {
                 case .general: GeneralPane(store: store, preview: preview, hotkeyChanged: hotkeyChanged)
                 case .keyboards: KeyboardsPane(store: store)
-                case .deck(let id): DeckPage(store: store, id: id)
+                case .deck(let id): DeckPage(store: store, id: id, hotkeyChanged: hotkeyChanged)
                 case .installed: InstalledPane(store: store)
                 case .browse: BrowsePane(store: store)
                 }
@@ -185,6 +185,7 @@ struct HotkeyRecorder: View {
 
     /// "cmd+opt+space" → "⌥⌘ Space", the way macOS writes shortcuts.
     static func display(_ hotkey: String) -> String {
+        guard !hotkey.isEmpty else { return "None" }
         let parts = hotkey.lowercased().split(separator: "+").map(String.init)
         let symbols: [(String, [String])] = [("⌃", ["ctrl", "control"]), ("⌥", ["opt", "option", "alt"]), ("⇧", ["shift"]), ("⌘", ["cmd", "command"])]
         let mods = symbols.filter { parts.contains(where: $0.1.contains) }.map(\.0).joined()

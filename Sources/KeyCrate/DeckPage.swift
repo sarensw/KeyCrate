@@ -6,7 +6,9 @@ import UniformTypeIdentifiers
 struct DeckPage: View {
     @Bindable var store: Store
     let id: String
+    var hotkeyChanged: () -> Void = {}
     @State private var selected: String?     // legend of the key being edited, lowercased
+    @State private var levelID: String?      // the level being edited; nil = the main one
     @State private var system = SystemState()
 
     var body: some View {
@@ -21,6 +23,8 @@ struct DeckPage: View {
                     VStack(alignment: .leading, spacing: 16) {
                         Text(store.name(id)).font(.title2.bold())
                         settings
+                        Divider()
+                        levelBar
                         if sideBySide {
                             HStack(alignment: .top, spacing: 16) {
                                 map(layout, unit: unit)
@@ -82,10 +86,10 @@ struct DeckPage: View {
     private func map(_ layout: Layout, unit: CGFloat) -> some View {
         let settings = store.config.deck(id)
         return VStack(alignment: .leading, spacing: 6) {
-            DeckView(layout: layout, actions: store.config.actions(in: layout), unit: unit,
+            DeckView(layout: layout, actions: store.config.actions(in: layout, level: levelID), unit: unit,
                      look: settings.look ?? store.config.look, appearance: settings.appearance ?? store.config.appearance,
                      system: system, extensions: store.extensions,
-                     dimmed: Set(settings.hidden.map { $0.lowercased() }),
+                     dimmed: Set(settings.hidden.map { $0.lowercased() }), levels: store.config.levels,
                      selected: selected.flatMap { layout.code(for: $0) }) { key in
                 selected = key.isAssignable ? key.label?.lowercased() : nil
             }
@@ -96,14 +100,75 @@ struct DeckPage: View {
 
     @ViewBuilder private func editor(_ layout: Layout) -> some View {
         if let label = selected {
-            KeyEditor(label: label, action: $store.config.keys[label], hidden: hiddenBinding(label),
-                      extensions: store.extensions.values.sorted { $0.name < $1.name },
+            KeyEditor(label: label, action: keyBinding(label), hidden: hiddenBinding(label),
+                      extensions: store.extensions.values.sorted { $0.name < $1.name }, levels: store.config.levels,
                       deckLook: store.config.deck(id).look ?? store.config.look)
         } else {
             Text("Click a key to give it an action and a look.")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 120)
                 .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    /// The key on the level being edited.
+    private func keyBinding(_ label: String) -> Binding<KeyAction?> {
+        guard let i = levelIndex else { return $store.config.keys[label] }
+        return Binding { store.config.levels[i].keys[label] } set: { store.config.levels[i].keys[label] = $0 }
+    }
+
+    private var levelIndex: Int? { levelID.flatMap { id in store.config.levels.firstIndex { $0.id == id } } }
+
+    /// Main and every level: pick one to edit its keys; a level also has a name, a symbol and its own shortcut.
+    @ViewBuilder private var levelBar: some View {
+        HStack(spacing: 8) {
+            Picker("Level", selection: $levelID) {
+                Text("Main").tag(String?.none)
+                ForEach(store.config.levels) { level in
+                    Text([level.symbol, level.name].compactMap { $0 }.joined(separator: " ")).tag(String?.some(level.id))
+                }
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            Button("Add Level") {
+                let n = store.config.levels.count + 2
+                let level = Level(id: "level-\(n)", name: "Level \(n)", symbol: "star")
+                store.config.levels.append(level)
+                levelID = level.id
+            }
+        }
+        if let i = levelIndex {
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
+                GridRow {
+                    Text("Name").foregroundStyle(.secondary)
+                    TextField("Name", text: $store.config.levels[i].name).labelsHidden().frame(width: 160)
+                    Text("Emoji or symbol").foregroundStyle(.secondary)
+                    TextField("Symbol", text: Binding { store.config.levels[i].symbol ?? "" } set: { store.config.levels[i].symbol = $0.isEmpty ? nil : $0 })
+                        .labelsHidden().frame(width: 120)
+                }
+                GridRow {
+                    Text("Opens directly with").foregroundStyle(.secondary)
+                    HStack {
+                        HotkeyRecorder(hotkey: Binding { store.config.levels[i].hotkey ?? "" } set: { store.config.levels[i].hotkey = $0.isEmpty ? nil : $0 },
+                                       layout: store.layouts[id], changed: hotkeyChanged)
+                        if store.config.levels[i].hotkey != nil {
+                            Button("Clear") { store.config.levels[i].hotkey = nil; hotkeyChanged() }
+                        }
+                    }
+                    Text("Keys without an action").foregroundStyle(.secondary)
+                    Picker("Keys without an action", selection: Binding { store.config.levels[i].fallThrough == true } set: { store.config.levels[i].fallThrough = $0 ? true : nil }) {
+                        Text("Do nothing").tag(false)
+                        Text("Use Main's").tag(true)
+                    }
+                    .labelsHidden().pickerStyle(.segmented).fixedSize()
+                }
+            }
+            Button("Remove Level", role: .destructive) {
+                let removed = store.config.levels.remove(at: i)
+                for (label, action) in store.config.keys where action.action == .level && action.target == removed.id { store.config.keys[label] = nil }
+                levelID = nil
+            }
+            .controlSize(.small)
         }
     }
 
@@ -157,6 +222,7 @@ private struct KeyEditor: View {
     @Binding var action: KeyAction?
     @Binding var hidden: Bool
     let extensions: [Extension]
+    var levels: [Level] = []
     let deckLook: Look
 
     var body: some View {
@@ -188,6 +254,20 @@ private struct KeyEditor: View {
                     TextField("Command", text: text(\.target), prompt: Text("shortcuts run \"My Shortcut\""))
                 case .ext:
                     ForEach(extensionSettings, id: \.key) { TextField($0.title, text: setting($0.key)) }
+                case .level:
+                    Picker("Level", selection: text(\.target)) {
+                        Text("Choose…").tag("")
+                        ForEach(levels) { Text([$0.symbol, $0.name].compactMap { $0 }.joined(separator: " ")).tag($0.id) }
+                    }
+                case .text:
+                    LabeledContent("Text") {
+                        HStack {
+                            TextField("Text", text: text(\.target), prompt: Text("An emoji or any text")).labelsHidden()
+                            Button("Emoji…") { NSApp.orderFrontCharacterPalette(nil) }
+                        }
+                    }
+                    Text("KeyCrate types it into the app in front. macOS asks once for Accessibility access; until then, it goes to the clipboard.")
+                        .font(.caption).foregroundStyle(.secondary)
                 default:
                     EmptyView()
                 }
@@ -322,9 +402,11 @@ private struct ColorRow: View {
                         .accessibilityLabel(preset.name)
                         .help(preset.name)
                     }
-                    ColorPicker("Any color", selection: any, supportsOpacity: false).labelsHidden().frame(width: 18, height: 18)
                 }
-                Button("Automatic") { hex = nil }.disabled(hex == nil).controlSize(.small)
+                HStack {
+                    ColorPicker("Any color", selection: any, supportsOpacity: false).controlSize(.small)
+                    Button("Automatic") { hex = nil }.disabled(hex == nil).controlSize(.small)
+                }
             }
         }
     }
@@ -376,6 +458,9 @@ extension KeyAction.Kind {
         case .input: "Switch keyboard layout"
         case .shell: "Run shell command"
         case .ext: "Extension"
+        case .level: "Open a level"
+        case .back: "Back to the main level"
+        case .text: "Type text or emoji"
         }
     }
 }

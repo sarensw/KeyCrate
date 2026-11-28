@@ -10,7 +10,7 @@ struct PanelView: View {
     var body: some View {
         if deck.showsShelf {
             DeckView(layout: shelf, actions: deck.actions, unit: deck.unit * 1.5, look: deck.look, appearance: deck.appearance,
-                     system: deck.system, extensions: deck.extensions, live: deck.live, solo: true)
+                     system: deck.system, extensions: deck.extensions, live: deck.live, solo: true, levels: deck.levels)
         } else {
             keyboard
         }
@@ -30,7 +30,18 @@ struct PanelView: View {
         let m = DeckMetrics(unit: deck.unit)
         return DeckView(layout: deck.layout, actions: deck.actions, unit: deck.unit, look: deck.look, appearance: deck.appearance,
                         hideUnassigned: deck.hideUnassigned, hidden: deck.hidden, system: deck.system,
-                        extensions: deck.extensions, live: deck.live)
+                        extensions: deck.extensions, live: deck.live, levels: deck.levels)
+            .overlay(alignment: .top) {
+                if let level = deck.level { // which level is open
+                    Text([level.symbol, level.name].compactMap { $0 }.joined(separator: " "))
+                        .font(.system(size: deck.unit * 0.18, weight: .semibold))
+                        .padding(.horizontal, deck.unit * 0.2)
+                        .padding(.vertical, deck.unit * 0.07)
+                        .background(.regularMaterial, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.2)))
+                        .padding(.top, m.margin - deck.unit * 0.2)
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 // A badge on the plate's top right corner, whatever the deck's shape.
                 Button(action: openSettings) {
@@ -97,6 +108,7 @@ struct DeckView: View {
     var live: [String: Live] = [:]
     var solo = false               // one key on its own (silent mode's shelf)
     var dimmed: Set<String> = []   // Settings: hidden keys, faded instead of gone, so you can bring them back
+    var levels: [Level] = []
     var selected: Int? = nil
     var onTap: ((Key) -> Void)? = nil
     @Environment(\.colorScheme) var scheme
@@ -126,8 +138,10 @@ struct DeckView: View {
                 KeyCap(key: key, action: key.code.flatMap { actions[$0] }, size: frame.size, unit: unit, gap: m.gap,
                        look: key.code.flatMap { actions[$0]?.look } ?? look, dark: dark, system: system,
                        extensionAction: key.code.flatMap { actions[$0]?.extensionRef }.flatMap { extensions[$0.id]?.action($0.action) },
-                       live: key.label.flatMap { live[$0.lowercased()] },
-                       selected: selected != nil && key.code == selected, solo: solo, outline: outline)
+                       // Live values belong to extension keys: on another level, the same letter does something else.
+                       live: key.code.flatMap { actions[$0] }?.action == .ext ? key.label.flatMap { live[$0.lowercased()] } : nil,
+                       selected: selected != nil && key.code == selected, solo: solo, outline: outline,
+                       level: key.code.flatMap { actions[$0] }.flatMap { action in levels.first { $0.id == action.target && action.action == .level } })
                     .opacity(key.label.map { dimmed.contains($0.lowercased()) } == true ? 0.3 : 1)
                     .offset(x: frame.minX, y: frame.minY)
                     .onTapGesture { onTap?(key) }
@@ -205,6 +219,7 @@ struct KeyCap: View {
     var selected = false
     var solo = false               // a volume key on its own holds the whole slider
     var outline: Path? = nil       // an L-shaped key's face (the ISO Enter), reaching past its frame
+    var level: Level? = nil        // what a level key opens: its symbol and name
 
     private var radius: CGFloat { unit * 0.13 }
     private var small: Bool { size.height < unit * 0.7 } // the MacBook's ↑ and ↓: the letter only
@@ -229,6 +244,15 @@ struct KeyCap: View {
             }
             face(picture, style: style)
             letter(onPicture: picture.fillsKey, style: style)
+            if action?.action == .level, !small { // opens more keys
+                Image(systemName: "chevron.right")
+                    .font(.system(size: unit * 0.11, weight: .heavy))
+                    .foregroundStyle(style.letter)
+                    .frame(width: unit * 0.22, height: unit * 0.22)
+                    .background(Color.white.opacity(0.18), in: Circle())
+                    .padding(unit * 0.08)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipShape(shape)
@@ -251,11 +275,12 @@ struct KeyCap: View {
         case app(NSImage)       // the app's own icon, over the whole key
         case image(NSImage)     // your picture, over the whole key
         case symbol(String)
-
+        case glyph(String)      // an emoji, big
+        
         var fillsKey: Bool {
             switch self {
             case .app, .image: true
-            case .none, .symbol: false
+            case .none, .symbol, .glyph: false
             }
         }
     }
@@ -270,6 +295,12 @@ struct KeyCap: View {
            let url = Actions.url(for: target), url.isFileURL {
             // Resolved first: /Applications/Safari.app is a link now, and a link's icon carries an alias arrow.
             return .app(NSWorkspace.shared.icon(forFile: url.resolvingSymlinksInPath().path))
+        }
+        if action.action == .text, let text = action.target, text.count <= 2, action.symbol == nil {
+            return .glyph(text)
+        }
+        if action.action == .level, action.symbol == nil, let mark = level?.symbol {
+            return NSImage(systemSymbolName: mark, accessibilityDescription: nil) == nil ? .glyph(mark) : .symbol(mark)
         }
         return .symbol(action.symbol ?? symbol(action))
     }
@@ -288,6 +319,19 @@ struct KeyCap: View {
         case .image(let image):
             Image(nsImage: image).resizable().scaledToFill().frame(width: size.width, height: size.height)
             if action?.showTitle != false, let title = action?.title { scrim(title) }
+        case .glyph(let text):
+            VStack(spacing: unit * 0.04) {
+                Text(text).font(.system(size: unit * (action?.showTitle != false && title != nil ? 0.34 : 0.46)))
+                if action?.showTitle != false, let title {
+                    Text(title)
+                        .font(.system(size: unit * 0.15, weight: .semibold))
+                        .foregroundStyle(style.title)
+                        .lineLimit(1)
+                        .padding(.horizontal, 3)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.top, unit * 0.1)
         case .symbol(let name):
             VStack(spacing: unit * 0.05) {
                 Image(systemName: name)
@@ -378,6 +422,9 @@ struct KeyCap: View {
         case .input: "globe"
         case .shell: "terminal"
         case .ext: live?.symbol ?? extensionAction?.symbol ?? "puzzlepiece.extension"
+        case .level: "square.stack.3d.up"
+        case .back: "arrow.left"
+        case .text: "text.cursor"
         }
     }
 
@@ -388,6 +435,9 @@ struct KeyCap: View {
         case .mute: system.muted ? "Muted" : nil
         case .input: system.inputName
         case .shell, .ext: nil
+        case .level: level?.name
+        case .back: "Back"
+        case .text: (action.target?.count ?? 0) > 2 ? action.target : nil
         }
     }
 }
@@ -457,6 +507,8 @@ struct KeyStyle {
         case .input: "#3A3A3C"
         case .shell: "#2C2C2E"
         case .ext: "#7B3FC4"
+        case .level, .text: "#3A3A3C"
+        case .back: "#005BB5"
         }
     }
 

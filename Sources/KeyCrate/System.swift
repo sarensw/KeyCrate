@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import AudioToolbox
 import Carbon
 import CoreAudio
@@ -17,6 +18,7 @@ enum Actions {
         case .input: Input.select(action.target)
         case .shell: shell(action.target)
         case .ext: break // the extension host delivers the press
+        case .level, .back, .text: break // the deck handles these: they change what it shows, or type into your app
         }
     }
 
@@ -151,29 +153,71 @@ enum KeyboardType {
     }
 }
 
-/// One global hotkey via Carbon: works without Accessibility permission, unlike an event tap.
+/// Global hotkeys via Carbon: no Accessibility permission, unlike an event tap.
+/// Id 1 opens the deck; levels with their own shortcut get the ids after it.
 enum HotKey {
-    static var onPress: () -> Void = {}
-    private static var ref: EventHotKeyRef?
+    static var onPress: (UInt32) -> Void = { _ in }
+    private static var refs: [UInt32: EventHotKeyRef] = [:]
     private static var handlerInstalled = false
 
     /// True doesn't make it ours alone: Carbon notifies every app that registered the combination, e.g. Raycast on ⌘Space.
-    static func register(code: UInt32, modifiers: UInt32) -> Bool {
+    static func register(id: UInt32 = 1, code: UInt32, modifiers: UInt32) -> Bool {
         if !handlerInstalled {
             var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-            InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in HotKey.onPress(); return noErr }, 1, &spec, nil, nil)
+            InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+                var hotKey = EventHotKeyID()
+                GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                                  MemoryLayout<EventHotKeyID>.size, nil, &hotKey)
+                HotKey.onPress(hotKey.id)
+                return noErr
+            }, 1, &spec, nil, nil)
             handlerInstalled = true
         }
-        if let ref { UnregisterEventHotKey(ref) }
-        ref = nil
-        let id = EventHotKeyID(signature: OSType(0x4B43_5254), id: 1) // 'KCRT'
-        return RegisterEventHotKey(code, modifiers, id, GetApplicationEventTarget(), 0, &ref) == noErr
+        unregister(id: id)
+        var ref: EventHotKeyRef?
+        let hotKey = EventHotKeyID(signature: OSType(0x4B43_5254), id: id) // 'KCRT'
+        guard RegisterEventHotKey(code, modifiers, hotKey, GetApplicationEventTarget(), 0, &ref) == noErr, let ref else { return false }
+        refs[id] = ref
+        return true
     }
 
-    /// Off while Settings records a new shortcut, so pressing the current one doesn't open the deck.
-    static func unregister() {
-        if let ref { UnregisterEventHotKey(ref) }
-        ref = nil
+    /// One shortcut, or all of them: off while Settings records a new one, so pressing the current one doesn't open the deck.
+    static func unregister(id: UInt32? = nil) {
+        for (key, ref) in refs where id == nil || key == id {
+            UnregisterEventHotKey(ref)
+            refs[key] = nil
+        }
+    }
+}
+
+/// Types text into the app in front, the way a keyboard would. That needs Accessibility access, which macOS
+/// asks for once; without it, the text goes to the clipboard.
+enum Typist {
+    static var trusted: Bool { AXIsProcessTrusted() }
+
+    static func askForAccess() {
+        AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+    }
+
+    /// `pid`: the app to type into while the deck still has the keyboard (Shift held); nil = whoever has it.
+    @discardableResult static func type(_ text: String, to pid: pid_t?) -> Bool {
+        guard trusted else { return false }
+        let source = CGEventSource(stateID: .hidSystemState)
+        for character in text { // one event per character keeps every emoji within the event's string limit
+            let units = Array(String(character).utf16)
+            for down in [true, false] {
+                guard let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else { return false }
+                event.flags = []
+                event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+                if let pid { event.postToPid(pid) } else { event.post(tap: .cghidEventTap) }
+            }
+        }
+        return true
+    }
+
+    static func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 }
 

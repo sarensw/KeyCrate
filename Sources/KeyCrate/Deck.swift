@@ -110,7 +110,12 @@ enum KeyIcon: String, Codable, CaseIterable {
 }
 
 struct KeyAction: Codable, Equatable {
-    enum Kind: String, Codable, CaseIterable { case open, volumeUp, volumeDown, mute, input, shell, ext = "extension" }
+    enum Kind: String, Codable, CaseIterable {
+        case open, volumeUp, volumeDown, mute, input, shell, ext = "extension"
+        case level   // target: the level's id; the deck shows that level's keys
+        case back    // back to the main level
+        case text    // target: text or an emoji, typed into the app in front
+    }
     var action: Kind
     var target: String?   // open: path or URL · input: input source ID (empty = next) · shell: zsh command · extension: "<id>/<action>"
     var title: String?
@@ -184,6 +189,7 @@ struct Config: Codable, Equatable {
     var keys: [String: KeyAction] = [:]  // by legend, lowercased
     var decks: [String: DeckSettings] = [:]  // by layout id
     var shows: [String: String] = [:]    // keyboard you type on → the deck it shows; missing = its own
+    var levels: [Level] = [.emoji]       // more keys behind one key; `keys` is the main level
 
     func deck(_ id: String) -> DeckSettings { decks[id] ?? DeckSettings() }
 
@@ -191,7 +197,9 @@ struct Config: Codable, Equatable {
     func deckShown(on keyboard: String) -> String { shows[keyboard] ?? keyboard }
 
     /// "cmd+opt+space" → Carbon key code and modifier mask.
-    func parsedHotkey(in layout: Layout) -> (code: UInt32, modifiers: UInt32)? {
+    func parsedHotkey(in layout: Layout) -> (code: UInt32, modifiers: UInt32)? { Self.parse(hotkey, in: layout) }
+
+    static func parse(_ hotkey: String, in layout: Layout) -> (code: UInt32, modifiers: UInt32)? {
         var modifiers = 0
         var code: Int?
         for part in hotkey.lowercased().split(separator: "+") {
@@ -207,13 +215,20 @@ struct Config: Codable, Equatable {
     }
 
     /// Actions by key code on this keyboard. Legends it doesn't have (Ü on a US board) are skipped.
-    func actions(in layout: Layout) -> [Int: KeyAction] {
+    func actions(in layout: Layout, level id: String? = nil) -> [Int: KeyAction] {
         var byCode: [Int: KeyAction] = [:]
-        for (label, action) in keys {
-            if let code = layout.code(for: label) { byCode[code] = action }
+        let level = id.flatMap { id in levels.first { $0.id == id } }
+        // A level's own keys; keys it leaves empty fall through to the main level when it says so.
+        let sources = level.map { $0.fallThrough == true ? [keys, $0.keys] : [$0.keys] } ?? [keys]
+        for source in sources {
+            for (label, action) in source {
+                if let code = layout.code(for: label) { byCode[code] = action }
+            }
         }
         return byCode
     }
+
+    func level(_ id: String?) -> Level? { id.flatMap { id in levels.first { $0.id == id } } }
 
     /// The keyboard to show while you type on one of this physical type.
     // ponytail: ANSI/ISO/JIS only, so two keyboards of one type look alike (the first listed wins).
@@ -244,7 +259,51 @@ extension Config {
         decks = try c.decodeIfPresent([String: DeckSettings].self, forKey: .decks) ?? [:]
         shows = try c.decodeIfPresent([String: String].self, forKey: .shows) ?? [:]
         screen = try c.decodeIfPresent(ScreenChoice.self, forKey: .screen) ?? defaults.screen
+        if let levels = try c.decodeIfPresent([Level].self, forKey: .levels) {
+            self.levels = levels
+        } else if self.keys["d"] == nil {
+            // A config from before levels gets the ready-made Emoji level, behind D when D is free.
+            self.keys["d"] = KeyAction(action: .level, target: Level.emoji.id)
+        }
     }
+}
+
+/// More keys behind one key, like a Stream Deck folder or a Bazecor layer. A level key opens it,
+/// Back returns, and its own shortcut can open the deck right on it.
+struct Level: Codable, Equatable, Identifiable {
+    var id: String
+    var name: String
+    var symbol: String?              // an emoji or an SF Symbol name, for its key and the deck's pill
+    var hotkey: String?              // like "ctrl+cmd+space"
+    var keys: [String: KeyAction] = [:]  // by legend, lowercased
+    var fallThrough: Bool?           // keys without an action here use the main level's
+
+    init(id: String, name: String, symbol: String? = nil, keys: [String: KeyAction] = [:]) {
+        self.id = id
+        self.name = name
+        self.symbol = symbol
+        self.keys = keys
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? id
+        symbol = try c.decodeIfPresent(String.self, forKey: .symbol)
+        hotkey = try c.decodeIfPresent(String.self, forKey: .hotkey)
+        let keys = try c.decodeIfPresent([String: KeyAction].self, forKey: .keys) ?? [:]
+        self.keys = Dictionary(keys.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
+        fallThrough = try c.decodeIfPresent(Bool.self, forKey: .fallThrough)
+    }
+
+    /// Ready-made: the 20 most used emojis on letter keys every keyboard has, and D to go back.
+    static let emoji: Level = {
+        let emojis = ["q": "😂", "w": "❤️", "e": "👍", "r": "🙏", "t": "😭", "y": "😊", "u": "😍", "i": "🎉", "o": "🔥", "p": "😅",
+                      "a": "🤔", "s": "👀", "f": "🥰", "g": "😉", "h": "🙌", "j": "💯", "k": "✅", "l": "👋", "z": "🤣", "x": "😎"]
+        var keys = emojis.mapValues { KeyAction(action: .text, target: $0) }
+        keys["d"] = KeyAction(action: .back)
+        return Level(id: "emoji", name: "Emoji", symbol: "😀", keys: keys)
+    }()
 }
 
 enum ScreenChoice: String, Codable, CaseIterable {
@@ -418,6 +477,8 @@ struct SystemState {
     var live: [String: Live] = [:]       // what extensions reported, by key legend
     var hotkey = ""
     var message: String?
+    var level: Level?                    // the level on screen; nil = the main one
+    var levels: [Level] = []
 
     /// Silent mode shows one slot instead of the keyboard, unless there is something to say.
     var showsShelf: Bool { silent && message == nil }
