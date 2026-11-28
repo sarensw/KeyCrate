@@ -10,13 +10,18 @@ echo '{"keys": {}}' > "$H/.config/keycrate/config.json"
 CFFIXED_USER_HOME=$H "$B" >/dev/null 2>&1 &
 APP=$!
 trap 'kill $APP; wait $APP 2>/dev/null; rm -rf "$H"' EXIT
-until "$B" keys >/dev/null 2>&1; do :; done   # until it listens
+kc() { CFFIXED_USER_HOME=$H "$B" "$@"; }       # the command for the test home only, never your own KeyCrate
+until kc keys >/dev/null 2>&1; do :; done     # until it listens
 fail() { echo "FAIL: $1"; exit 1; }
-[ "$("$B" set g open /System/Applications/Calculator.app)" = "G: open /System/Applications/Calculator.app" ] || fail "set"
-[ "$("$B" set o system-stats/cpu --title CPU)" = "O: app.keycrate.system-stats/cpu (CPU usage, System Stats), titled CPU" ] || fail "extension"
-[ "$("$B" set q text "🎉" --level emoji)" = "Q: text 🎉" ] || fail "level"
-"$B" set z bogus 2>/dev/null && fail "an unknown action must fail"
-"$B" set o system-stats/cpu --colour red 2>/dev/null && fail "an unknown option must fail"
-[ "$("$B" clear g)" = "G: free" ] || fail "clear"
+[ "$(kc set g open /System/Applications/Calculator.app)" = "G: open /System/Applications/Calculator.app" ] || fail "set"
+[ "$(kc set o system-stats/cpu --title CPU)" = "O: app.keycrate.system-stats/cpu (CPU usage, System Stats), titled CPU" ] || fail "extension"
+[ "$(kc set q text "🎉" --level emoji)" = "Q: text 🎉" ] || fail "level"
+kc set z bogus 2>/dev/null && fail "an unknown action must fail"
+kc set o system-stats/cpu --colour red 2>/dev/null && fail "an unknown option must fail"
+[ "$(kc clear g)" = "G: free" ] || fail "clear"
 grep -q '"target" : "app.keycrate.system-stats/cpu"' "$H/.config/keycrate/config.json" || fail "saved"
+echo '{"name": "Three", "keys": [{"label": "Q", "code": 12, "x": 0, "y": 0}, {"label": "W", "code": 13, "x": 1, "y": 0}, {"label": "E", "code": 14, "x": 2, "y": 0}]}' > "$H/three.json"
+(cd "$H" && CFFIXED_USER_HOME=$H "$OLDPWD/$B" import three.json) | grep -q "^Added deck three: Three, keys Q W E" || fail "import (a relative path)"
+kc show three | grep -q "shows Three$" || fail "show"
+kc decks | grep -q "^three	Three, yours (shown on the keyboard you type on)$" || fail "decks"
 echo "command line: ok"

@@ -7,7 +7,7 @@ private let log = tb.Logger(subsystem: "app.KeyCrate", category: "command")
 /// `KeyCrate.app/Contents/MacOS/KeyCrate set o system-stats/cpu`. The running app does the work, so the config has one
 /// writer and installing an extension always waits for your OK in KeyCrate.
 enum Command {
-    static let names: Set<String> = ["keys", "set", "clear", "extensions", "search", "install", "help"]
+    static let names: Set<String> = ["keys", "set", "clear", "decks", "import", "show", "extensions", "search", "install", "help"]
     private static let request = Notification.Name("app.KeyCrate.command")
     private static let reply = Notification.Name("app.KeyCrate.reply")
 
@@ -17,6 +17,9 @@ enum Command {
             open <app, file or URL> · volumeUp · volumeDown · mute · input [<input source id>] · shell <command>
             text <text or emoji> · level <id> · back · <extension>/<action> (see: keycrate extensions)
         keycrate clear <key> [--level <id>]
+        keycrate decks                         every deck, and which one your keyboard shows
+        keycrate import <file>                 a new deck from a KeyCrate layout or keyboard-layout-editor.com JSON
+        keycrate show <deck>                   show this deck on the keyboard you type on
         keycrate extensions                    installed extensions, their actions and settings
         keycrate search [<words>]              extensions in the marketplace
         keycrate install <id>                  waits for your OK in KeyCrate
@@ -34,6 +37,8 @@ enum Command {
             FileHandle.standardError.write(Data("KeyCrate isn't running. Open it first: open -a KeyCrate\n".utf8))
             return 1
         }
+        var args = args
+        if args.first == "import", args.count > 1 { args[1] = URL(fileURLWithPath: args[1]).path } // the app runs elsewhere
         final class Answer { var code: Int32?; var output = "" }
         let answer = Answer()
         let id = UUID().uuidString
@@ -42,7 +47,8 @@ enum Command {
             answer.output = note.userInfo?["output"] as? String ?? ""
             answer.code = (note.userInfo?["code"] as? Int).map(Int32.init) ?? 1
         }
-        center.postNotificationName(request, object: id, userInfo: ["args": args], deliverImmediately: true)
+        // Addressed to the KeyCrate of this home folder: a test copy with its own home never touches yours.
+        center.postNotificationName(request, object: id, userInfo: ["args": args, "home": Store.dir.path], deliverImmediately: true)
         // Installing waits for you to click; everything else answers right away.
         let deadline = Date().addingTimeInterval(args.first == "install" ? 600 : 10)
         while answer.code == nil, Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
@@ -60,7 +66,8 @@ enum Command {
 
     static func listen(store: Store) {
         DistributedNotificationCenter.default().addObserver(forName: request, object: nil, queue: .main) { note in
-            guard let id = note.object as? String, let args = note.userInfo?["args"] as? [String] else { return }
+            guard let id = note.object as? String, let args = note.userInfo?["args"] as? [String],
+                  note.userInfo?["home"] as? String == Store.dir.path else { return }
             log.info("command name=\(args.first ?? "", privacy: .public)") // never the arguments: they can be your text
             Task { @MainActor in
                 let (code, output) = await run(args, store: store)
@@ -82,6 +89,9 @@ enum Command {
             case "keys": return (0, try keys(store, level: options["level"]))
             case "set": return (0, try set(positional, options, store))
             case "clear": return (0, try set(positional.prefix(1) + ["clear"], options, store))
+            case "decks": return (0, decks(store))
+            case "import": return (0, try importDeck(positional.first, store))
+            case "show": return (0, try show(positional.first, store))
             case "extensions": return (0, extensions(store))
             case "search": return (0, try await search(positional, store))
             case "install": return try await install(positional.first, store)
@@ -154,6 +164,37 @@ enum Command {
         }
         store.save()
         return "\(label.uppercased()): " + (action.map { describe($0, store) } ?? "free")
+    }
+
+    /// The keyboard you type on, as KeyCrate tells keyboards apart.
+    @MainActor private static func typing(_ store: Store) -> String {
+        store.config.keyboard(typing: KeyboardType.current, types: store.layouts.compactMapValues(\.type))
+    }
+
+    @MainActor private static func decks(_ store: Store) -> String {
+        let shown = store.config.deckShown(on: typing(store))
+        return store.deckIDs.map { id in
+            "\(id)\t\(store.name(id))" + (store.isOwn(id) ? ", yours" : "") + (id == shown ? " (shown on the keyboard you type on)" : "")
+        }.joined(separator: "\n")
+    }
+
+    @MainActor private static func importDeck(_ path: String?, _ store: Store) throws -> String {
+        guard let path else { throw ConfigError(description: usage) }
+        let url = URL(fileURLWithPath: path)
+        let data = try Data(contentsOf: url)
+        let layout = try (try? JSONDecoder().decode(Layout.self, from: data))
+            ?? KLE.layout(data, name: url.deletingPathExtension().lastPathComponent, labels: KeyLabels.labels(keyboard: .ansi))
+        let id = store.addDeck(layout.normalized())
+        let keys = layout.placed.compactMap { $0.key.label?.uppercased() }.joined(separator: " ")
+        return "Added deck \(id): \(layout.name), keys \(keys). Show it with: keycrate show \(id)"
+    }
+
+    @MainActor private static func show(_ id: String?, _ store: Store) throws -> String {
+        guard let id, store.layouts[id] != nil else { throw ConfigError(description: "No deck \(id ?? ""). See: keycrate decks") }
+        let keyboard = typing(store)
+        store.config.shows[keyboard] = id == keyboard ? nil : id
+        store.save()
+        return "\(store.name(keyboard)) shows \(store.name(id))"
     }
 
     @MainActor private static func extensions(_ store: Store) -> String {
