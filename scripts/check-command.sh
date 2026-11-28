@@ -24,4 +24,12 @@ echo '{"name": "Three", "keys": [{"label": "Q", "code": 12, "x": 0, "y": 0}, {"l
 (cd "$H" && CFFIXED_USER_HOME=$H "$OLDPWD/$B" import three.json) | grep -q "^Added deck three: Three, keys Q W E" || fail "import (a relative path)"
 kc show three | grep -q "shows Three$" || fail "show"
 kc decks | grep -q "^three	Three, yours (shown on the keyboard you type on)$" || fail "decks"
+kc set o text hi --color 2>/dev/null && fail "an option without a value must fail"
+# A hand edit made while KeyCrate runs survives the next command.
+sed -i '' 's/"keys" : {/"keys" : { "v" : { "action" : "mute" },/' "$H/.config/keycrate/config.json"
+kc set w volumeUp >/dev/null && grep -q '"v" : {' "$H/.config/keycrate/config.json" || fail "a hand edit was saved over"
+# A config.json that doesn't parse: commands fail and leave it alone.
+echo '{' > "$H/.config/keycrate/config.json"
+kc set w mute 2>/dev/null && fail "a broken config must fail"
+[ "$(cat "$H/.config/keycrate/config.json")" = "{" ] || fail "a broken config was overwritten"
 echo "command line: ok"

@@ -464,15 +464,17 @@ struct ConfigError: Error, CustomStringConvertible {
     /// Decks you made, saved in ~/.config/keycrate/layouts. The bundled ones don't change.
     func isOwn(_ id: String) -> Bool { FileManager.default.fileExists(atPath: Self.layoutsDir.appending(path: "\(id).json").path) }
 
+    /// On disk first: an edit that can't be saved doesn't show either, and beeps.
     func saveLayout(_ layout: Layout, id: String) {
-        layouts[id] = layout
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         do {
             try FileManager.default.createDirectory(at: Self.layoutsDir, withIntermediateDirectories: true)
             try encoder.encode(layout).write(to: Self.layoutsDir.appending(path: "\(id).json"), options: .atomic)
+            layouts[id] = layout
         } catch {
             log.error("layout not saved id=\(id, privacy: .public) reason=\("\(error)", privacy: .public)")
+            NSSound.beep()
         }
     }
 
@@ -543,14 +545,16 @@ struct ConfigError: Error, CustomStringConvertible {
         return found
     }
 
-    func save() {
-        guard error == nil else { return } // never overwrite a file we couldn't read
+    @discardableResult func save() -> Bool {
+        guard error == nil else { return false } // never overwrite a file we couldn't read
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         do {
             try encoder.encode(config).write(to: Self.configURL, options: .atomic)
+            return true
         } catch {
             log.error(error)
+            return false
         }
     }
 
