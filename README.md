@@ -51,7 +51,7 @@ In Settings, each deck's page has three tabs:
 Per key, next to its action:
 
 - `"color"`: the key's background, like `"#C8352E"`. Without one, the action kind picks it: green for volume, orange for mute, and so on.
-- `"icon"`: `"app"` (default for apps: the app's own icon over the whole key), `"symbol"` or `"image"` (with `"image"`, a file path).
+- `"icon"`: `"app"` (default for apps: the app's own icon over the whole key, or whole in the middle of a wider key), `"symbol"` or `"image"` (with `"image"`, a file path).
 - `"symbol"`: any SF Symbol name, instead of the default.
 - `"look"`: this key's own look.
 - `"showLetter"` and `"showTitle"`: `false` hides them.

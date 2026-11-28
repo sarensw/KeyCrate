@@ -396,9 +396,12 @@ struct KeyCap: View {
         case .none:
             EmptyView()
         case .app(let icon):
-            // macOS icons carry about 20% transparent margin; scale it away so the icon is the key.
+            // A macOS icon's body is 80.5% of the image, with corners rounder than a key's. On a square key, 1.34 covers
+            // the whole key, so the key's own corners clip it (about 3.5% cropped at each edge). A wider or taller key
+            // can't be covered without cutting the icon apart, so it shows the whole icon in its middle.
+            let zoom = abs(size.width - size.height) < 1 ? 1.34 : 1
             Image(nsImage: icon).resizable().interpolation(.high)
-                .frame(width: side * 1.24, height: side * 1.24)
+                .frame(width: side * zoom, height: side * zoom)
                 .frame(width: size.width, height: size.height)
             if action?.showTitle == true, let title { scrim(title) }
         case .image(let image):
