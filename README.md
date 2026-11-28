@@ -50,6 +50,21 @@ Per key, next to its action:
 - `"look"`: this key's own look.
 - `"showLetter"` and `"showTitle"`: `false` hides them.
 
+## Levels
+
+More keys behind one key, like a Stream Deck folder or a Bazecor layer. A level key opens a level, and Back returns to the main level. A level can also have its own shortcut that opens the deck right on it, like `"hotkey": "ctrl+cmd+space"`.
+
+KeyCrate comes with an Emoji level: the 20 most used emojis on letter keys every keyboard has, with D to go back. On the main level, D opens it, unless D already does something.
+
+```json
+"levels": [{"id": "emoji", "name": "Emoji", "symbol": "😀", "hotkey": "ctrl+cmd+space", "fallThrough": false,
+            "keys": {"q": {"action": "text", "target": "😂"}, "d": {"action": "back"}}}],
+"keys": {"d": {"action": "level", "target": "emoji"}}
+```
+
+- `text` types its text or emoji into the app in front. That needs Accessibility access, which macOS asks for once; until then, the text goes to the clipboard. Hold Shift to type several in a row.
+- `"fallThrough": true` lets keys without an action on the level do what they do on the main level.
+
 ## Extensions
 
 An extension is a small native program (Swift recommended) with a `manifest.json`:
