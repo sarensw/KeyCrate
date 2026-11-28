@@ -9,7 +9,7 @@ struct KeyCrateApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var app
 
     var body: some Scene {
-        MenuBarExtra("KeyCrate", systemImage: "keyboard") {
+        MenuBarExtra("KeyCrate", image: "keycrate") {
             Button("Show Deck (\(app.deck.hotkey))") { app.show() }
             Button("Settings…") { app.openSettings() }
             Divider()
