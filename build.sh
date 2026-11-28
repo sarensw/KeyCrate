@@ -1,30 +1,15 @@
 #!/bin/sh
-# Builds build/KeyCrate.app with its bundled extensions. `./build.sh run` also (re)launches it.
+# Builds build/KeyCrate.app (ad-hoc signed) with xcodebuild from project.yml, which also builds the bundled
+# extensions. `./build.sh run` also (re)launches it.
 set -e
 cd "$(dirname "$0")"
-swift build -c release
+xcodegen generate --quiet
+xcodebuild -project KeyCrate.xcodeproj -scheme KeyCrate -configuration Release -destination generic/platform=macOS \
+  -derivedDataPath build/DerivedData -quiet build
 app=build/KeyCrate.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp .build/release/KeyCrate "$app/Contents/MacOS/"
-# Info.plist is XcodeGen's (project.yml), with Xcode's build-setting placeholders; fill them in here.
-# ponytail: until build.sh moves to xcodebuild and Xcode does this itself.
-sed -e 's/$(EXECUTABLE_NAME)/KeyCrate/; s/$(PRODUCT_BUNDLE_IDENTIFIER)/app.KeyCrate/; s/$(PRODUCT_NAME)/KeyCrate/; s/$(DEVELOPMENT_LANGUAGE)/en/' \
-  Info.plist > "$app/Contents/Info.plist"
-cp -R Resources/ "$app/Contents/Resources/"
-
-# Each extension: one Swift file, compiled and signed into the App Sandbox (see .claude/skills/keycrate-extension/SKILL.md).
-for src in Extensions/*/; do
-  id=$(plutil -extract id raw "$src/manifest.json")
-  exe=$(plutil -extract executable raw "$src/manifest.json")
-  dest="$app/Contents/Resources/Extensions/$(basename "$src")"
-  mkdir -p "$dest"
-  cp "$src/manifest.json" "$dest/"
-  swiftc -O "$src/main.swift" -o "$dest/$exe" -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$src/Info.plist"
-  codesign --force --sign - --entitlements "$src/sandbox.entitlements" --identifier "$id" "$dest/$exe"
-done
-
-codesign --force --sign - "$app"
+ditto build/DerivedData/Build/Products/Release/KeyCrate.app "$app"
+echo "built: $app"
 
 # `./build.sh registry [base-url]`: packs the bundled extensions into build/registry: index.json plus one
 # zip each, the static layout a marketplace serves. CI will do the same with Developer ID signing + notarization.
