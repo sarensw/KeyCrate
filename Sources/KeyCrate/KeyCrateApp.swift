@@ -21,6 +21,9 @@ struct KeyCrateApp: App {
 /// Borderless panels refuse key status by default; the deck needs it to receive key presses.
 final class Panel: NSPanel {
     override var canBecomeKey: Bool { true }
+    /// The panel's edge is clear room for the plate's shadow; `Spot` keeps the plate itself on screen,
+    /// so AppKit must not push the panel below the menu bar.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
     // Closing hands key focus back to whoever held it before the deck. With another app on the same hotkey
     // (Raycast on ⌘Space), that is its hidden window and your typing goes nowhere. KeyCrate can't fix that from
     // here: macOS refuses its activation, so the cure is a hotkey nobody else uses (README).
@@ -86,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if store.config.hotkey != registeredHotkey { registerHotkey() }
     }
 
-    private func registerHotkey() {
+    func registerHotkey() {
         let config = store.config
         let layout = store.layouts[config.keyboard] ?? store.layouts.values.first
         let ok = layout.flatMap { config.parsedHotkey(in: $0) }.map { HotKey.register(code: $0.code, modifiers: $0.modifiers) } ?? false
@@ -112,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fit()
     }
 
-    /// Sizes the panel to what it shows, the keyboard or silent mode's shelf, and centers it.
+    /// Sizes the panel to what it shows, the keyboard or silent mode's shelf, and puts it on the deck's spot.
     private func fit() {
         deck.unit = store.config.size
         panel.hasShadow = false // the plate casts its own shadow, in its own shape
@@ -121,7 +124,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // and the panel then grows from its top-left corner, off center.
         view.layoutSubtreeIfNeeded()
         var size = view.fittingSize
-        guard let screen = NSScreen.main?.visibleFrame else { return }
+        let mouse = NSEvent.mouseLocation
+        let display = store.config.screen == .main ? NSScreen.screens.first
+            : NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        guard let screen = display?.visibleFrame else { return }
         let scale = min(1, screen.width * 0.95 / size.width, screen.height * 0.9 / size.height)
         if scale < 1 { // never bigger than the screen, e.g. a big key size on the laptop display
             deck.unit *= scale
@@ -129,7 +135,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             size = view.fittingSize
         }
         panel.setContentSize(size)
-        panel.setFrameOrigin(NSPoint(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2))
+        let settings = store.config.deck(deck.keyboard)
+        // The panel holds clear room for the plate's shadow; the margin counts from the plate itself.
+        panel.setFrameOrigin((settings.spot ?? .center).origin(for: size, in: screen, margin: settings.margin ?? 16, mouse: mouse,
+                                                                slack: DeckMetrics(unit: deck.unit).margin))
     }
 
     /// The keyboard to show for a physical keyboard type, among the ones you own.
@@ -146,7 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hide() // fresh every time, e.g. when the shelf is still showing the last key
         reload()
         let type = KeyboardType.current
-        prepare(keyboard: keyboard(typing: type))
+        prepare(keyboard: store.config.deckShown(on: keyboard(typing: type)))
         panel.makeKeyAndOrderFront(nil)
         startExtensions()
         let ms = (ContinuousClock.now - start) / .milliseconds(1)
@@ -216,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Each key press knows its keyboard; follow it if the deck guessed another one.
         if let raw = event.cgEvent?.getIntegerValueField(.keyboardEventKeyboardType), let type = KeyboardType.name(Int(raw)) {
-            let id = keyboard(typing: type)
+            let id = store.config.deckShown(on: keyboard(typing: type))
             if id != deck.keyboard {
                 prepare(keyboard: id)
                 log.info("deck switched keyboard=\(id, privacy: .public) type=\(type, privacy: .public)")
@@ -267,11 +276,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func openSettings() {
         reload()
         if settings == nil {
-            let view = SettingsView(store: store) { [weak self] in self?.preview(keyboard: $0) }
+            let view = SettingsView(store: store, preview: { [weak self] in self?.preview(keyboard: $0) },
+                                    hotkeyChanged: { [weak self] in self?.registerHotkey() })
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "KeyCrate Settings"
             window.isReleasedWhenClosed = false
-            window.setContentSize(NSSize(width: 860, height: 820))
+            window.styleMask.insert(.resizable)
+            window.contentMinSize = NSSize(width: 720, height: 480) // small screens, like a test VM's: every page scrolls
+            window.setContentSize(NSSize(width: 1060, height: 760))
+            // dev: `--settings-size 1200x1400` for screenshots of whole pages
+            if let i = CommandLine.arguments.firstIndex(of: "--settings-size"),
+               let size = CommandLine.arguments.dropFirst(i + 1).first?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
+                window.setContentSize(NSSize(width: size[0], height: size[1]))
+            }
             NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
                 NSApp.setActivationPolicy(.accessory) // back to menu bar only
             }

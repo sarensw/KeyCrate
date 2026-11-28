@@ -169,4 +169,57 @@ enum HotKey {
         let id = EventHotKeyID(signature: OSType(0x4B43_5254), id: 1) // 'KCRT'
         return RegisterEventHotKey(code, modifiers, id, GetApplicationEventTarget(), 0, &ref) == noErr
     }
+
+    /// Off while Settings records a new shortcut, so pressing the current one doesn't open the deck.
+    static func unregister() {
+        if let ref { UnregisterEventHotKey(ref) }
+        ref = nil
+    }
+}
+
+/// Other apps that also react to a shortcut. macOS lets several register the same one, and then typing goes
+/// nowhere after the deck closes, so Settings warns.
+enum HotkeyConflicts {
+    /// Carbon key code and modifier mask → the app that uses them too, if any.
+    static func app(using code: UInt32, modifiers: UInt32) -> String? {
+        // Raycast stores its own as e.g. "Command-49"; it only competes while it runs.
+        if !NSRunningApplication.runningApplications(withBundleIdentifier: "com.raycast.macos").isEmpty,
+           let raycast = UserDefaults(suiteName: "com.raycast.macos")?.string(forKey: "raycastGlobalHotkey"),
+           let parsed = parse(raycast), parsed.code == code, parsed.modifiers == modifiers {
+            return "Raycast"
+        }
+        // Spotlight: symbolic hotkey 64, parameters [character, key code, modifier flags].
+        if let hotkeys = UserDefaults(suiteName: "com.apple.symbolichotkeys")?.dictionary(forKey: "AppleSymbolicHotKeys"),
+           let spotlight = hotkeys["64"] as? [String: Any], (spotlight["enabled"] as? Bool) ?? false,
+           let parameters = (spotlight["value"] as? [String: Any])?["parameters"] as? [Int], parameters.count == 3,
+           UInt32(parameters[1]) == code, carbon(NSEvent.ModifierFlags(rawValue: UInt(parameters[2]))) == modifiers {
+            return "Spotlight"
+        }
+        return nil
+    }
+
+    static func parse(_ raycast: String) -> (code: UInt32, modifiers: UInt32)? {
+        let parts = raycast.split(separator: "-")
+        guard let last = parts.last, let code = UInt32(last) else { return nil }
+        var flags: NSEvent.ModifierFlags = []
+        for part in parts.dropLast() {
+            switch part {
+            case "Command": flags.insert(.command)
+            case "Option": flags.insert(.option)
+            case "Control": flags.insert(.control)
+            case "Shift": flags.insert(.shift)
+            default: return nil
+            }
+        }
+        return (code, carbon(flags))
+    }
+
+    static func carbon(_ flags: NSEvent.ModifierFlags) -> UInt32 {
+        var mask = 0
+        if flags.contains(.command) { mask |= cmdKey }
+        if flags.contains(.option) { mask |= optionKey }
+        if flags.contains(.control) { mask |= controlKey }
+        if flags.contains(.shift) { mask |= shiftKey }
+        return UInt32(mask)
+    }
 }
