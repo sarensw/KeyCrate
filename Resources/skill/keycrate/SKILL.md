@@ -44,6 +44,23 @@ Options:
 
 `$KC clear <key>` frees a key. `$KC help` lists everything.
 
+## A deck of its own
+
+For a deck shaped differently from the keyboard (a 3 × 3 grid for an app, a strip, a cross):
+
+1. Write a layout file to a temporary folder, with each key's place and size in key units (1 = a letter key). Each key is pressed with the key whose label and code it has: use the letters and digits under the user's fingers, like Q W E / A S D / Z X C.
+   ```json
+   {"name": "Photoshop", "keys": [
+     {"label": "Q", "code": 12, "x": 0, "y": 0}, {"label": "W", "code": 13, "x": 1, "y": 0},
+     {"label": "A", "code": 0, "x": 0, "y": 1, "width": 2}
+   ]}
+   ```
+   Codes: Q 12, W 13, E 14, R 15, T 17, A 0, S 1, D 2, F 3, G 5, Z 6, X 7, C 8, V 9, B 11, 1 18, 2 19, 3 20, 4 21, 5 23.
+   A keyboard-layout-editor.com "Download JSON" file works too.
+2. `$KC import <file>` adds the deck and prints its id.
+3. Ask the user before `$KC show <id>`. It makes the keyboard they type on show the new deck.
+4. Then give its keys actions with `$KC set`. `$KC decks` lists every deck.
+
 ## Rules
 
 - Ask before replacing a key that already does something.

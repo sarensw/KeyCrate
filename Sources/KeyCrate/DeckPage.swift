@@ -218,6 +218,7 @@ struct DeckPage: View {
                 }
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
                 Spacer()
+                Button("Export…", action: export)
                 Button("Delete Deck", role: .destructive) {
                     store.removeDeck(id)
                     open(nil)
@@ -225,7 +226,24 @@ struct DeckPage: View {
             } else {
                 Text("KeyCrate ships this deck. Copy it to move, resize, add or remove keys.").foregroundStyle(.secondary)
                 Button("Copy Deck") { copyDeck(file) }
+                Button("Export…", action: export)
             }
+        }
+    }
+
+    /// The layout as a file, for sharing: New Deck → Import a File reads it back.
+    private func export() {
+        guard let layout = store.layouts[id] else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "\(id).json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        do {
+            try encoder.encode(layout).write(to: url, options: .atomic)
+        } catch {
+            NSAlert(error: error).runModal()
         }
     }
 
