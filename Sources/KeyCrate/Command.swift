@@ -54,7 +54,7 @@ enum Command {
         while answer.code == nil, Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
         center.removeObserver(observer)
         guard let code = answer.code else {
-            FileHandle.standardError.write(Data("KeyCrate didn't answer.\n".utf8))
+            FileHandle.standardError.write(Data("KeyCrate didn't answer in time. If a dialog was open, the change may still apply: check with keycrate keys.\n".utf8))
             return 1
         }
         let out = answer.output.hasSuffix("\n") || answer.output.isEmpty ? answer.output : answer.output + "\n"
@@ -81,10 +81,15 @@ enum Command {
         var positional: [String] = []
         var options: [String: String] = [:]
         var rest = args.dropFirst()[...]
-        while let arg = rest.popFirst() {
-            if arg.hasPrefix("--"), let value = rest.popFirst() { options[String(arg.dropFirst(2))] = value } else { positional.append(arg) }
-        }
         do {
+            while let arg = rest.popFirst() {
+                guard arg.hasPrefix("--") else { positional.append(arg); continue }
+                guard let value = rest.popFirst() else { throw ConfigError(description: "\(arg) needs a value.") }
+                options[String(arg.dropFirst(2))] = value
+            }
+            // What's on disk now, so a hand edit since the last deck isn't saved over; nothing changes while it doesn't parse.
+            store.load()
+            if let error = store.error { throw ConfigError(description: "config.json has an error, so KeyCrate changes nothing: \(error)") }
             switch args.first {
             case "keys": return (0, try keys(store, level: options["level"]))
             case "set": return (0, try set(positional, options, store))
@@ -162,7 +167,7 @@ enum Command {
         } else {
             store.config.keys[label] = action
         }
-        store.save()
+        guard store.save() else { throw ConfigError(description: "KeyCrate couldn't save config.json.") }
         return "\(label.uppercased()): " + (action.map { describe($0, store) } ?? "free")
     }
 
@@ -193,7 +198,7 @@ enum Command {
         guard let id, store.layouts[id] != nil else { throw ConfigError(description: "No deck \(id ?? ""). See: keycrate decks") }
         let keyboard = typing(store)
         store.config.shows[keyboard] = id == keyboard ? nil : id
-        store.save()
+        guard store.save() else { throw ConfigError(description: "KeyCrate couldn't save config.json.") }
         return "\(store.name(keyboard)) shows \(store.name(id))"
     }
 

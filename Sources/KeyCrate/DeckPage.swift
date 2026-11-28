@@ -48,6 +48,8 @@ struct DeckPage: View {
             .onAppear {
                 system = .read()
                 // dev: `--select c` opens the deck page with C selected
+                // dev: `--level emoji` opens the deck page on that level
+                if let i = CommandLine.arguments.firstIndex(of: "--level") { levelID = CommandLine.arguments.dropFirst(i + 1).first }
                 // dev: `--select c` opens the deck page with C selected, `--select q,w,e` with a set of keys
                 if let i = CommandLine.arguments.firstIndex(of: "--select"), let legends = CommandLine.arguments.dropFirst(i + 1).first?.lowercased() {
                     let found = legends.split(separator: ",").compactMap { legend in layout.placed.firstIndex { $0.key.label?.lowercased() == String(legend) } }
@@ -133,9 +135,11 @@ struct DeckPage: View {
                                  taken: Set(layout.placed.indices.filter { $0 != i }.compactMap { layout.placed[$0].key.code })) {
                         removeKey(i)
                     }
+                    .id(i) // another key, another recorder: an armed one never rebinds the key picked before
                 }
                 if key.isAssignable, let label = key.label?.lowercased() {
-                    KeyEditor(label: label, action: keyBinding(label), hidden: hiddenBinding(label),
+                    // Hiding takes a key off the deck on every level, so only Main offers it.
+                    KeyEditor(label: label, action: keyBinding(label), hidden: levelID == nil ? hiddenBinding(label) : nil,
                               extensions: store.extensions.values.sorted { $0.name < $1.name }, levels: store.config.levels,
                               deckLook: store.config.deck(id).look ?? store.config.look)
                 } else if !store.isOwn(id) {
@@ -321,7 +325,8 @@ struct DeckPage: View {
             .pickerStyle(.segmented)
             .fixedSize()
             Button("Add Level") {
-                let n = store.config.levels.count + 2
+                var n = store.config.levels.count + 2
+                while store.config.levels.contains(where: { $0.id == "level-\(n)" }) { n += 1 } // ids stay unique after a removal
                 let level = Level(id: "level-\(n)", name: "Level \(n)", symbol: "star")
                 store.config.levels.append(level)
                 levelID = level.id
@@ -340,7 +345,8 @@ struct DeckPage: View {
                     Text("Opens directly with").foregroundStyle(.secondary)
                     HStack {
                         HotkeyRecorder(hotkey: Binding { store.config.levels[i].hotkey ?? "" } set: { store.config.levels[i].hotkey = $0.isEmpty ? nil : $0 },
-                                       layout: store.layouts[id], changed: hotkeyChanged)
+                                       layout: store.layouts[store.config.keyboard], changed: hotkeyChanged) // as it gets registered
+                            .id(store.config.levels[i].id) // a new level gets a new recorder
                         if store.config.levels[i].hotkey != nil {
                             Button("Clear") { store.config.levels[i].hotkey = nil; hotkeyChanged() }
                         }
@@ -355,8 +361,15 @@ struct DeckPage: View {
             }
             Button("Remove Level", role: .destructive) {
                 let removed = store.config.levels.remove(at: i)
+                // No key opens it any more, on Main or another level, and its shortcut goes too.
                 for (label, action) in store.config.keys where action.action == .level && action.target == removed.id { store.config.keys[label] = nil }
+                for l in store.config.levels.indices {
+                    for (label, action) in store.config.levels[l].keys where action.action == .level && action.target == removed.id {
+                        store.config.levels[l].keys[label] = nil
+                    }
+                }
                 levelID = nil
+                hotkeyChanged()
             }
             .controlSize(.small)
         }
@@ -410,7 +423,7 @@ private struct SpotPicker: View {
 private struct KeyEditor: View {
     let label: String
     @Binding var action: KeyAction?
-    @Binding var hidden: Bool
+    var hidden: Binding<Bool>?
     let extensions: [Extension]
     var levels: [Level] = []
     let deckLook: Look
@@ -461,8 +474,8 @@ private struct KeyEditor: View {
                 default:
                     EmptyView()
                 }
-                if action == nil {
-                    Toggle("Hide this key", isOn: $hidden)
+                if action == nil, let hidden {
+                    Toggle("Hide this key", isOn: hidden)
                 }
             }
             if action != nil {
@@ -715,6 +728,7 @@ private struct TriggerRecorder: View {
     var body: some View {
         Button(monitor == nil ? (legend ?? "None").uppercased() : "Press a key…") { monitor == nil ? start() : stop() }
             .frame(minWidth: 90)
+            .onDisappear { if monitor != nil { stop() } }
     }
 
     private func start() {

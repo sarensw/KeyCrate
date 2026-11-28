@@ -254,6 +254,8 @@ struct HotkeyRecorder: View {
             monitor == nil ? start() : stop()
         }
         .frame(minWidth: 140)
+        // Closing Settings mid-recording must not leave the hotkey off and every key press swallowed.
+        .onDisappear { if monitor != nil { stop() } }
     }
 
     private func start() {
