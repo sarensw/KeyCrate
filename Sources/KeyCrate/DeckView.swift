@@ -96,6 +96,7 @@ struct DeckView: View {
     var extensions: [String: Extension] = [:]
     var live: [String: Live] = [:]
     var solo = false               // one key on its own (silent mode's shelf)
+    var dimmed: Set<String> = []   // Settings: hidden keys, faded instead of gone, so you can bring them back
     var selected: Int? = nil
     var onTap: ((Key) -> Void)? = nil
     @Environment(\.colorScheme) var scheme
@@ -104,8 +105,11 @@ struct DeckView: View {
         let m = DeckMetrics(unit: unit)
         let dark = appearance == .dark || (appearance == .system && scheme == .dark)
         let keys = layout.placed.filter(isShown)
-        let frames = keys.map(m.frame)
-        let extras = keys.map { $0.extra.map(m.frame) }
+        // Trimmed to the keys that show: hidden ones on the edge leave no empty space, so the deck stays centered.
+        let placed = keys.map(m.frame) + keys.compactMap { $0.extra.map(m.frame) }
+        let shift = CGPoint(x: (placed.map(\.minX).min() ?? 0) - m.margin - m.pad, y: (placed.map(\.minY).min() ?? 0) - m.margin - m.pad)
+        let frames = keys.map { m.frame($0).offsetBy(dx: -shift.x, dy: -shift.y) }
+        let extras = keys.map { $0.extra.map { m.frame($0).offsetBy(dx: -shift.x, dy: -shift.y) } }
         let all = frames + extras.compactMap { $0 }
         let width = (all.map(\.maxX).max() ?? 0) + m.pad + m.margin
         let height = (all.map(\.maxY).max() ?? 0) + m.pad + m.margin
@@ -124,6 +128,7 @@ struct DeckView: View {
                        extensionAction: key.code.flatMap { actions[$0]?.extensionRef }.flatMap { extensions[$0.id]?.action($0.action) },
                        live: key.label.flatMap { live[$0.lowercased()] },
                        selected: selected != nil && key.code == selected, solo: solo, outline: outline)
+                    .opacity(key.label.map { dimmed.contains($0.lowercased()) } == true ? 0.3 : 1)
                     .offset(x: frame.minX, y: frame.minY)
                     .onTapGesture { onTap?(key) }
             }

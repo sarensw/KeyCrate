@@ -179,11 +179,16 @@ struct Config: Codable, Equatable {
     var silent = false                   // one empty key instead of the keyboard, for keys you know by heart
     var look = Look.tile                 // every deck's look, unless the deck or a key says otherwise
     var appearance = Appearance.system
+    var screen = ScreenChoice.mouse      // where decks show up
     var registry: String?                // marketplace index.json URL
     var keys: [String: KeyAction] = [:]  // by legend, lowercased
     var decks: [String: DeckSettings] = [:]  // by layout id
+    var shows: [String: String] = [:]    // keyboard you type on → the deck it shows; missing = its own
 
     func deck(_ id: String) -> DeckSettings { decks[id] ?? DeckSettings() }
+
+    /// The deck a keyboard shows: its own, unless you picked another (the MacBook's everywhere, one grid for all).
+    func deckShown(on keyboard: String) -> String { shows[keyboard] ?? keyboard }
 
     /// "cmd+opt+space" → Carbon key code and modifier mask.
     func parsedHotkey(in layout: Layout) -> (code: UInt32, modifiers: UInt32)? {
@@ -237,6 +242,41 @@ extension Config {
         let keys = try c.decodeIfPresent([String: KeyAction].self, forKey: .keys) ?? [:]
         self.keys = Dictionary(keys.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
         decks = try c.decodeIfPresent([String: DeckSettings].self, forKey: .decks) ?? [:]
+        shows = try c.decodeIfPresent([String: String].self, forKey: .shows) ?? [:]
+        screen = try c.decodeIfPresent(ScreenChoice.self, forKey: .screen) ?? defaults.screen
+    }
+}
+
+enum ScreenChoice: String, Codable, CaseIterable {
+    case mouse, main
+}
+
+/// Where a deck shows up: a spot on the screen, or next to the mouse pointer.
+enum Spot: String, Codable, CaseIterable {
+    case topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight, mouse
+
+    /// The deck's origin for a deck of `size` on a screen's visible frame. `slack` is the clear room around
+    /// the plate (for its shadow), which may hang off the screen.
+    func origin(for size: CGSize, in screen: CGRect, margin: CGFloat, mouse: CGPoint, slack: CGFloat = 0) -> CGPoint {
+        let screen = screen.insetBy(dx: -slack, dy: -slack)
+        let left = screen.minX + margin, right = screen.maxX - margin - size.width
+        let bottom = screen.minY + margin, top = screen.maxY - margin - size.height
+        let midX = screen.midX - size.width / 2, midY = screen.midY - size.height / 2
+        let point: CGPoint = switch self {
+        case .topLeft: CGPoint(x: left, y: top)
+        case .top: CGPoint(x: midX, y: top)
+        case .topRight: CGPoint(x: right, y: top)
+        case .left: CGPoint(x: left, y: midY)
+        case .center: CGPoint(x: midX, y: midY)
+        case .right: CGPoint(x: right, y: midY)
+        case .bottomLeft: CGPoint(x: left, y: bottom)
+        case .bottom: CGPoint(x: midX, y: bottom)
+        case .bottomRight: CGPoint(x: right, y: bottom)
+        case .mouse: CGPoint(x: mouse.x - size.width / 2, y: mouse.y - size.height / 2)
+        }
+        // Never off screen, whatever the spot.
+        return CGPoint(x: min(max(point.x, screen.minX), screen.maxX - size.width),
+                       y: min(max(point.y, screen.minY), screen.maxY - size.height))
     }
 }
 
@@ -245,6 +285,8 @@ struct DeckSettings: Codable, Equatable {
     var look: Look?
     var appearance: Appearance?
     var hidden: [String] = []    // legends taken off the deck; the plate closes up around the rest
+    var spot: Spot?              // where it shows up; missing = the middle of the screen
+    var margin: Double?          // distance from the screen's edge, in points
 
     init() {}
 
@@ -253,6 +295,8 @@ struct DeckSettings: Codable, Equatable {
         look = try c.decodeIfPresent(Look.self, forKey: .look)
         appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance)
         hidden = try c.decodeIfPresent([String].self, forKey: .hidden) ?? []
+        spot = try c.decodeIfPresent(Spot.self, forKey: .spot)
+        margin = try c.decodeIfPresent(Double.self, forKey: .margin)
     }
 }
 

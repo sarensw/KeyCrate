@@ -147,3 +147,22 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(config.deck("macbook-pro-de").look == nil, "a deck without settings uses the defaults")
     #expect(config.keys["c"]?.icon == .symbol && config.keys["c"]?.color == "#F2F2F7")
 }
+
+@Test func decksShowUpOnTheirSpotAndStayOnScreen() {
+    let screen = CGRect(x: 0, y: 80, width: 1500, height: 900), size = CGSize(width: 400, height: 300)
+    // Top left, 16 pt from the edges, counted from the plate: the panel's 20 pt of shadow room hang off the screen.
+    #expect(Spot.topLeft.origin(for: size, in: screen, margin: 16, mouse: .zero, slack: 20) == CGPoint(x: -4, y: 80 + 900 - 16 - 300 + 20))
+    #expect(Spot.center.origin(for: size, in: screen, margin: 16, mouse: .zero) == CGPoint(x: 550, y: 380))
+    // Next to a mouse in the corner: pulled back on screen.
+    #expect(Spot.mouse.origin(for: size, in: screen, margin: 16, mouse: CGPoint(x: 1490, y: 90)) == CGPoint(x: 1100, y: 80))
+}
+
+@Test func keyboardsShowTheirOwnDeckUnlessYouPickAnother() throws {
+    var config = Config()
+    #expect(config.deckShown(on: "dygma-raise") == "dygma-raise")
+    config.shows["dygma-raise"] = "macbook-pro-de"
+    #expect(config.deckShown(on: "dygma-raise") == "macbook-pro-de")
+    #expect(HotkeyRecorder.display("cmd+space") == "⌘ Space" && HotkeyRecorder.display("ctrl+opt+k") == "⌃⌥ K")
+    let raycast = try #require(HotkeyConflicts.parse("Command-49"))
+    #expect(raycast.code == 49 && raycast.modifiers == UInt32(cmdKey))
+}
