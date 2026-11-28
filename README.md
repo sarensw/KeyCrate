@@ -42,6 +42,8 @@ In `config.json`:
 - `"appearance"`: `"system"` (default), `"dark"` or `"light"`.
 - `"decks"`: per keyboard, a different `look` or `appearance`, and `hidden` keys taken off the deck, for example `{"dygma-raise": {"appearance": "light", "hidden": ["fn", "☰"]}}`.
 
+In Settings, ⌘-click several keys on a deck page to give them one look or color together.
+
 Per key, next to its action:
 
 - `"color"`: the key's background, like `"#C8352E"`. Without one, the action kind picks it: green for volume, orange for mute, and so on.
