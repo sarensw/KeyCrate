@@ -16,7 +16,7 @@ No permissions are needed. The hotkey uses Carbon `RegisterEventHotKey`, volume 
 - Click a key on the preview to give it an action.
 - **Your keyboards:** switch on the keyboards you own. The deck shows the one you're typing on, told apart by ANSI / ISO / JIS. If that's ambiguous, it shows the default keyboard.
 - **Key size:** while you drag the slider, the real deck is shown at that size. It always shrinks to fit the screen.
-- **Show only assigned keys:** drops the panel and the empty keys, so the deck takes the shape of what you use.
+- **Show only assigned keys:** drops the empty keys. The plate closes up around the rest, so the deck takes the shape of what you use.
 - **Silent mode:** for keys you know by heart. The hotkey shows one empty key in the middle of the screen instead of the keyboard. The key you press appears there for half a second while its action runs, and your typing is back in your app at once. Hold Shift to keep it open for more presses. If something goes wrong, such as a config error, the full keyboard shows instead, with the message.
 
 Everything is saved to `~/.config/keycrate/config.json`, which is also fine to edit by hand. It is re-read on every open, and missing fields fall back to defaults. Keys are named by their legend, case-insensitive, so one binding works on every keyboard that has that legend.
@@ -31,6 +31,24 @@ Everything is saved to `~/.config/keycrate/config.json`, which is also fine to e
 | `extension` | `<extension id>/<action id>`, plus optional `settings` | see Extensions |
 
 The hotkey is `"hotkey": "cmd+space"` (JSON only for now). Pick a shortcut no other app uses: macOS lets several apps register the same one, and both react. With Raycast also on ⌘Space, for example, your typing goes nowhere after the deck closes until you click.
+
+## Look
+
+The plate under the keys follows their shape: split halves stay split, empty corners stay empty, and a key taken out of the middle leaves a hole.
+
+In `config.json`:
+
+- `"look"`: `"tile"` (default; like a Stream Deck), `"keycap"` (like Mac keys) or `"glass"`.
+- `"appearance"`: `"system"` (default), `"dark"` or `"light"`.
+- `"decks"`: per keyboard, a different `look` or `appearance`, and `hidden` keys taken off the deck, for example `{"dygma-raise": {"appearance": "light", "hidden": ["fn", "☰"]}}`.
+
+Per key, next to its action:
+
+- `"color"`: the key's background, like `"#C8352E"`. Without one, the action kind picks it: green for volume, orange for mute, and so on.
+- `"icon"`: `"app"` (default for apps: the app's own icon over the whole key), `"symbol"` or `"image"` (with `"image"`, a file path).
+- `"symbol"`: any SF Symbol name, instead of the default.
+- `"look"`: this key's own look.
+- `"showLetter"` and `"showTitle"`: `false` hides them.
 
 ## Extensions
 

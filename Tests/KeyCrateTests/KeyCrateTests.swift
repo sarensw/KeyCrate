@@ -107,3 +107,43 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     try await Marketplace.install(tampered, into: extensions)
     #expect(fm.fileExists(atPath: extensions.appending(path: "com.example.demo/manifest.json").path))
 }
+
+@Test func plateIsOneShapeWithFlatEdgesAndHoles() {
+    let key = { (x: CGFloat, y: CGFloat) in CGRect(x: x * 70, y: y * 70, width: 80, height: 80) } // 10 pt overlap, like the plate's padding
+    // Two keys side by side: one outline with four corners, so the top edge stays flat where they meet.
+    #expect(Outline.loops([key(0, 0), key(1, 0)]).map(\.count) == [4])
+    // 3×3 with the middle key taken out: the outline plus a hole.
+    let ring = (0..<3).flatMap { y in (0..<3).map { x in key(CGFloat(x), CGFloat(y)) } }.enumerated().filter { $0.offset != 4 }.map(\.element)
+    #expect(Outline.loops(ring).map(\.count).sorted() == [4, 4])
+    // An L: six corners.
+    #expect(Outline.loops([key(0, 0), key(0, 1), key(1, 1)]).map(\.count) == [6])
+    #expect(Outline.loops([]).isEmpty)
+}
+
+@Test func germanEnterIsOneLShapedKeyAndArrowsStack() throws {
+    let layout = try Store.decode(Layout.self, from: resources.appending(path: "layouts/macbook-pro-de.json"))
+    let enter = try #require(layout.placed.first { $0.key.code == kVK_Return })
+    #expect(enter.h == 2 && enter.w == 0.75)
+    #expect(enter.extra == CGRect(x: enter.x - 0.25, y: enter.y, width: 1, height: 1)) // the wider upper part
+    #expect(layout.placed.filter { $0.key.label == nil && $0.key.code == nil }.count == 1, "only the Touch ID key has no code")
+    let up = try #require(layout.placed.first { $0.key.code == kVK_UpArrow })
+    let down = try #require(layout.placed.first { $0.key.code == kVK_DownArrow })
+    #expect(up.h == 0.5 && down.h == 0.5 && down.y == up.y + 0.5 && down.x == up.x)
+}
+
+@Test func freeLayoutsPlaceKeysAnywhere() throws {
+    let json = #"{"name": "Numpad", "keys": [{"label": "0", "code": 82, "x": 0, "y": 4, "width": 2}, {"label": "⏎", "code": 76, "x": 3, "y": 3, "height": 2}]}"#
+    let layout = try JSONDecoder().decode(Layout.self, from: Data(json.utf8))
+    #expect(layout.placed.map(\.x) == [0, 3] && layout.placed.map(\.w) == [2, 1] && layout.placed.map(\.h) == [1, 2])
+    #expect(layout.code(for: "0") == 82)
+}
+
+@Test func keysLookFromTheirActionKindUntilYouPickAColor() throws {
+    let mute = KeyAction(action: .mute)
+    #expect(KeyStyle.defaultColor(mute) == "#B44D00")
+    #expect(KeyStyle.isLight("#F5C400") && KeyStyle.isLight("#F2F2F7") && !KeyStyle.isLight("#1E7F3B"))
+    let config = try JSONDecoder().decode(Config.self, from: Data(##"{"look": "glass", "decks": {"dygma-raise": {"look": "keycap", "hidden": ["Q"]}}, "keys": {"c": {"action": "open", "target": "/System/Applications/Calendar.app", "color": "#F2F2F7", "icon": "symbol"}}}"##.utf8))
+    #expect(config.look == .glass && config.deck("dygma-raise").look == .keycap && config.deck("dygma-raise").hidden == ["Q"])
+    #expect(config.deck("macbook-pro-de").look == nil, "a deck without settings uses the defaults")
+    #expect(config.keys["c"]?.icon == .symbol && config.keys["c"]?.color == "#F2F2F7")
+}

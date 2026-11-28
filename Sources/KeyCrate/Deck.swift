@@ -5,19 +5,74 @@ import tb
 
 private let log = tb.Logger(subsystem: "app.KeyCrate", category: "config")
 
-/// A physical keyboard: rows of keys, sizes in key units (1 = a letter key).
+/// A keyboard or any other deck shape, in key units (1 = a letter key).
+/// Either `rows` (keys left to right, like a physical keyboard) or `keys` with their own x and y (any shape).
 /// Partners ship one of these per keyboard; Settings credits the `author`.
 struct Layout: Decodable {
     var name: String
     var type: String?     // "ansi", "iso" or "jis": how KeyCrate tells your keyboards apart
     var author: String?
-    var rows: [[Key]]
+    var rows: [[Key]] = []
+    /// Every key with its place, from the top left, in key units.
+    private(set) var placed: [PlacedKey] = []
 
-    var keys: [Key] { rows.flatMap { $0.flatMap { $0.stack ?? [$0] } } }
+    init(name: String, rows: [[Key]]) {
+        self.name = name
+        self.rows = rows
+        placed = Self.place(rows)
+    }
+
+    init(from decoder: Decoder) throws {
+        enum Field: String, CodingKey { case name, type, author, rows, keys }
+        let c = try decoder.container(keyedBy: Field.self)
+        name = try c.decode(String.self, forKey: .name)
+        type = try c.decodeIfPresent(String.self, forKey: .type)
+        author = try c.decodeIfPresent(String.self, forKey: .author)
+        rows = try c.decodeIfPresent([[Key]].self, forKey: .rows) ?? []
+        let free = try c.decodeIfPresent([Key].self, forKey: .keys) ?? []
+        placed = Self.place(rows) + free.map { PlacedKey(key: $0, x: $0.x ?? 0, y: $0.y ?? 0) }
+    }
+
+    var keys: [Key] { placed.map(\.key) }
 
     /// Keys are named by their legend, so a config reads like the keyboard.
     func code(for label: String) -> Int? {
         keys.first { $0.label?.lowercased() == label.lowercased() }?.code
+    }
+
+    /// Rows to places: each key starts where the one before it ended, plus its gap.
+    static func place(_ rows: [[Key]]) -> [PlacedKey] {
+        var placed: [PlacedKey] = []
+        for (r, row) in rows.enumerated() {
+            var x = 0.0
+            for key in row {
+                x += key.gap ?? 0
+                if let stack = key.stack { // ↑ over ↓: each gets its share of the slot's height
+                    for (i, part) in stack.enumerated() {
+                        var part = part
+                        part.width = key.width
+                        part.height = 1 / Double(stack.count)
+                        placed.append(PlacedKey(key: part, x: x, y: Double(r) + Double(i) / Double(stack.count)))
+                    }
+                } else {
+                    placed.append(PlacedKey(key: key, x: x, y: Double(r)))
+                }
+                x += key.width ?? 1
+            }
+        }
+        return placed
+    }
+}
+
+/// A key and where it sits. `extra` is a second rectangle of the same key, like the upper part of the L-shaped ISO Enter.
+struct PlacedKey {
+    var key: Key
+    var x: Double
+    var y: Double
+    var w: Double { key.width ?? 1 }
+    var h: Double { key.height ?? 1 }
+    var extra: CGRect? {
+        key.w2.map { CGRect(x: x + (key.x2 ?? 0), y: y + (key.y2 ?? 0), width: $0, height: key.h2 ?? 1) }
     }
 }
 
@@ -25,11 +80,33 @@ struct Key: Decodable {
     var label: String?
     var code: Int?        // macOS virtual key code; nil = nothing to trigger (Touch ID, layer keys)
     var width: Double?
+    var height: Double?   // 2 for a tall key, 0.5 for the MacBook's ↑ and ↓
     var gap: Double?      // empty space before the key, in key units (split keyboards)
-    var stack: [Key]?     // half-height keys sharing one slot (↑ over ↓)
+    var stack: [Key]?     // keys sharing one slot, top to bottom (↑ over ↓)
+    var x: Double?        // a `keys` layout: where the key sits
+    var y: Double?
+    // A second rectangle, relative to the key, as keyboard-layout-editor.com describes the ISO Enter.
+    var x2: Double?
+    var y2: Double?
+    var w2: Double?
+    var h2: Double?
 
     /// Esc closes the deck; modifiers and caps lock never arrive as key presses.
     var isAssignable: Bool { code.map { !(53...63).contains($0) } ?? false }
+}
+
+/// How keys look: like Mac keycaps, like Stream Deck tiles, or glass. Each in light and dark.
+enum Look: String, Codable, CaseIterable {
+    case keycap, tile, glass
+}
+
+enum Appearance: String, Codable, CaseIterable {
+    case system, dark, light
+}
+
+/// What a key shows as its picture.
+enum KeyIcon: String, Codable, CaseIterable {
+    case app, symbol, image
 }
 
 struct KeyAction: Codable, Equatable {
@@ -38,6 +115,14 @@ struct KeyAction: Codable, Equatable {
     var target: String?   // open: path or URL · input: input source ID (empty = next) · shell: zsh command · extension: "<id>/<action>"
     var title: String?
     var settings: [String: String]?  // extension actions only, as the manifest declares them
+    // How the key looks. Everything is optional: missing fields mean the defaults.
+    var color: String?               // "#RRGGBB", the key's background
+    var icon: KeyIcon?               // open-app keys default to the app's own icon, everything else to a symbol
+    var symbol: String?              // SF Symbol name, instead of the default one
+    var image: String?               // a picture file, for icon == .image
+    var look: Look?                  // overrides the deck's look for this key
+    var showLetter: Bool?
+    var showTitle: Bool?
 
     var extensionRef: (id: String, action: String)? {
         guard action == .ext, let target, let slash = target.firstIndex(of: "/") else { return nil }
@@ -92,8 +177,13 @@ struct Config: Codable, Equatable {
     var size = 54.0                      // key size in points
     var hideUnassigned = false
     var silent = false                   // one empty key instead of the keyboard, for keys you know by heart
+    var look = Look.tile                 // every deck's look, unless the deck or a key says otherwise
+    var appearance = Appearance.system
     var registry: String?                // marketplace index.json URL
     var keys: [String: KeyAction] = [:]  // by legend, lowercased
+    var decks: [String: DeckSettings] = [:]  // by layout id
+
+    func deck(_ id: String) -> DeckSettings { decks[id] ?? DeckSettings() }
 
     /// "cmd+opt+space" → Carbon key code and modifier mask.
     func parsedHotkey(in layout: Layout) -> (code: UInt32, modifiers: UInt32)? {
@@ -141,9 +231,28 @@ extension Config {
         size = try c.decodeIfPresent(Double.self, forKey: .size) ?? defaults.size
         hideUnassigned = try c.decodeIfPresent(Bool.self, forKey: .hideUnassigned) ?? defaults.hideUnassigned
         silent = try c.decodeIfPresent(Bool.self, forKey: .silent) ?? defaults.silent
+        look = try c.decodeIfPresent(Look.self, forKey: .look) ?? defaults.look
+        appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? defaults.appearance
         registry = try c.decodeIfPresent(String.self, forKey: .registry)
         let keys = try c.decodeIfPresent([String: KeyAction].self, forKey: .keys) ?? [:]
         self.keys = Dictionary(keys.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
+        decks = try c.decodeIfPresent([String: DeckSettings].self, forKey: .decks) ?? [:]
+    }
+}
+
+/// What one deck changes from the defaults.
+struct DeckSettings: Codable, Equatable {
+    var look: Look?
+    var appearance: Appearance?
+    var hidden: [String] = []    // legends taken off the deck; the plate closes up around the rest
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        look = try c.decodeIfPresent(Look.self, forKey: .look)
+        appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance)
+        hidden = try c.decodeIfPresent([String].self, forKey: .hidden) ?? []
     }
 }
 
@@ -255,6 +364,9 @@ struct SystemState {
     var actions: [Int: KeyAction] = [:]
     var unit = 54.0
     var hideUnassigned = false
+    var hidden: Set<String> = []         // legends taken off this deck
+    var look = Look.tile
+    var appearance = Appearance.system
     var silent = false
     var pressed: Int?                    // silent mode: the key the shelf shows
     var system = SystemState()
