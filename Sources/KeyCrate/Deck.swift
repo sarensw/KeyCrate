@@ -14,7 +14,7 @@ struct Layout: Decodable {
     var author: String?
     var rows: [[Key]] = []
     /// Every key with its place, from the top left, in key units.
-    private(set) var placed: [PlacedKey] = []
+    var placed: [PlacedKey] = []
 
     init(name: String, rows: [[Key]]) {
         self.name = name
@@ -76,6 +76,78 @@ struct Layout: Decodable {
     }
 }
 
+/// Saved as `keys` with their places, whatever the file had: your own decks are free layouts.
+extension Layout: Encodable {
+    func encode(to encoder: Encoder) throws {
+        enum Field: String, CodingKey { case name, type, author, keys }
+        var c = encoder.container(keyedBy: Field.self)
+        try c.encode(name, forKey: .name)
+        try c.encodeIfPresent(type, forKey: .type)
+        try c.encodeIfPresent(author, forKey: .author)
+        try c.encode(placed.map { placed in
+            var key = placed.key
+            key.x = placed.x
+            key.y = placed.y
+            key.gap = nil
+            key.stack = nil
+            return key
+        }, forKey: .keys)
+    }
+}
+
+extension Layout {
+    /// The keys a deck is pressed with, in their keyboard rows: 1–0, Q–P, A–L, Z–/.
+    static let triggerRows: [[(code: Int, label: String)]] = [
+        [(kVK_ANSI_1, "1"), (kVK_ANSI_2, "2"), (kVK_ANSI_3, "3"), (kVK_ANSI_4, "4"), (kVK_ANSI_5, "5"),
+         (kVK_ANSI_6, "6"), (kVK_ANSI_7, "7"), (kVK_ANSI_8, "8"), (kVK_ANSI_9, "9"), (kVK_ANSI_0, "0"),
+         (kVK_ANSI_Minus, "-"), (kVK_ANSI_Equal, "=")],
+        [(kVK_ANSI_Q, "Q"), (kVK_ANSI_W, "W"), (kVK_ANSI_E, "E"), (kVK_ANSI_R, "R"), (kVK_ANSI_T, "T"),
+         (kVK_ANSI_Y, "Y"), (kVK_ANSI_U, "U"), (kVK_ANSI_I, "I"), (kVK_ANSI_O, "O"), (kVK_ANSI_P, "P"),
+         (kVK_ANSI_LeftBracket, "["), (kVK_ANSI_RightBracket, "]")],
+        [(kVK_ANSI_A, "A"), (kVK_ANSI_S, "S"), (kVK_ANSI_D, "D"), (kVK_ANSI_F, "F"), (kVK_ANSI_G, "G"),
+         (kVK_ANSI_H, "H"), (kVK_ANSI_J, "J"), (kVK_ANSI_K, "K"), (kVK_ANSI_L, "L"), (kVK_ANSI_Semicolon, ";"),
+         (kVK_ANSI_Quote, "'")],
+        [(kVK_ANSI_Z, "Z"), (kVK_ANSI_X, "X"), (kVK_ANSI_C, "C"), (kVK_ANSI_V, "V"), (kVK_ANSI_B, "B"),
+         (kVK_ANSI_N, "N"), (kVK_ANSI_M, "M"), (kVK_ANSI_Comma, ","), (kVK_ANSI_Period, "."), (kVK_ANSI_Slash, "/")],
+    ]
+
+    /// A blank grid. Its keys sit where they sit on the keyboard: a 3 × 3 grid is Q W E, A S D, Z X C,
+    /// a fourth row starts at 1. Keys the rows run out of take the next free key.
+    static func grid(name: String, columns: Int, rows: Int) -> Layout {
+        let start = rows >= 4 ? 0 : 1
+        var layout = Layout(name: name, rows: [])
+        for r in 0..<rows {
+            for c in 0..<columns {
+                let row = start + r < triggerRows.count ? triggerRows[start + r] : []
+                let trigger = c < row.count ? row[c] : nil
+                layout.placed.append(PlacedKey(key: Key(label: trigger?.label, code: trigger?.code), x: Double(c), y: Double(r)))
+            }
+        }
+        for i in layout.placed.indices where layout.placed[i].key.code == nil {
+            layout.placed[i].key = layout.nextFreeKey() ?? Key()
+        }
+        return layout
+    }
+
+    /// The first key from 1–0, Q–P, A–L, Z–/ that no key of this deck uses yet.
+    func nextFreeKey() -> Key? {
+        let used = Set(placed.compactMap(\.key.code))
+        return Self.triggerRows.joined().first { !used.contains($0.code) }.map { Key(label: $0.label, code: $0.code) }
+    }
+
+    /// Moved so the keys start at 0, 0.
+    func normalized() -> Layout {
+        let minX = placed.map { min($0.x, $0.extra.map { Double($0.minX) } ?? $0.x) }.min() ?? 0
+        let minY = placed.map { min($0.y, $0.extra.map { Double($0.minY) } ?? $0.y) }.min() ?? 0
+        var copy = self
+        for i in copy.placed.indices {
+            copy.placed[i].x -= minX
+            copy.placed[i].y -= minY
+        }
+        return copy
+    }
+}
+
 /// A key and where it sits. `extra` is a second rectangle of the same key, like the upper part of the L-shaped ISO Enter.
 struct PlacedKey {
     var key: Key
@@ -88,7 +160,7 @@ struct PlacedKey {
     }
 }
 
-struct Key: Decodable {
+struct Key: Codable {
     var label: String?
     var code: Int?        // macOS virtual key code; nil = nothing to trigger (Touch ID, layer keys)
     var width: Double?
@@ -387,6 +459,45 @@ struct ConfigError: Error, CustomStringConvertible {
     static let dir = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/keycrate")
     static var configURL: URL { dir.appending(path: "config.json") }
     static var extensionsDir: URL { dir.appending(path: "extensions") }
+    static var layoutsDir: URL { dir.appending(path: "layouts") }
+
+    /// Decks you made, saved in ~/.config/keycrate/layouts. The bundled ones don't change.
+    func isOwn(_ id: String) -> Bool { FileManager.default.fileExists(atPath: Self.layoutsDir.appending(path: "\(id).json").path) }
+
+    func saveLayout(_ layout: Layout, id: String) {
+        layouts[id] = layout
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        do {
+            try FileManager.default.createDirectory(at: Self.layoutsDir, withIntermediateDirectories: true)
+            try encoder.encode(layout).write(to: Self.layoutsDir.appending(path: "\(id).json"), options: .atomic)
+        } catch {
+            log.error("layout not saved id=\(id, privacy: .public) reason=\("\(error)", privacy: .public)")
+        }
+    }
+
+    /// A new deck of yours, named after `layout`, with an id no other deck has.
+    func addDeck(_ layout: Layout) -> String {
+        let slug = layout.name.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
+        let base = slug.split(separator: "-").joined(separator: "-")
+        var id = base.isEmpty ? "deck" : base
+        var n = 2
+        while layouts[id] != nil { id = "\(base)-\(n)"; n += 1 }
+        saveLayout(layout, id: id)
+        log.info("deck added id=\(id, privacy: .public) keys=\(layout.placed.count, privacy: .public)")
+        return id
+    }
+
+    /// To the Trash, and out of the config: no keyboard shows it any more.
+    func removeDeck(_ id: String) {
+        try? FileManager.default.trashItem(at: Self.layoutsDir.appending(path: "\(id).json"), resultingItemURL: nil)
+        layouts[id] = nil
+        config.decks[id] = nil
+        config.shows = config.shows.filter { $0.key != id && $0.value != id }
+        config.keyboards.removeAll { $0 == id }
+        if config.keyboard == id, let first = layouts.keys.sorted().first { config.keyboard = first }
+        log.info("deck removed id=\(id, privacy: .public)")
+    }
 
     /// Re-reads everything. Layouts are the bundled ones, overridden by ~/.config/keycrate/layouts.
     func load() {

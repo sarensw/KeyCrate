@@ -9,6 +9,7 @@ struct SettingsView: View {
     let preview: (String?) -> Void   // show the real deck at a keyboard's size; nil hides it
     let hotkeyChanged: () -> Void
     @State private var page: Page? = Page.launch
+    @State private var newDeck = false
 
     enum Page: Hashable {
         case general, keyboards, deck(String), installed, browse
@@ -41,6 +42,8 @@ struct SettingsView: View {
                             Label(store.name(id), systemImage: store.layouts[id]?.type == nil ? "square.grid.3x3" : "keyboard")
                                 .tag(Page.deck(id))
                         }
+                        Button { newDeck = true } label: { Label("New Deck…", systemImage: "plus") }
+                            .buttonStyle(.plain).foregroundStyle(.secondary)
                     }
                     Section("Extensions") {
                         Label("Installed", systemImage: "puzzlepiece.extension").tag(Page.installed)
@@ -52,13 +55,63 @@ struct SettingsView: View {
                 switch page ?? .general {
                 case .general: GeneralPane(store: store, preview: preview, hotkeyChanged: hotkeyChanged)
                 case .keyboards: KeyboardsPane(store: store)
-                case .deck(let id): DeckPage(store: store, id: id, hotkeyChanged: hotkeyChanged)
+                case .deck(let id): DeckPage(store: store, id: id, hotkeyChanged: hotkeyChanged) { page = $0.map(Page.deck) ?? .general }
                 case .installed: InstalledPane(store: store)
                 case .browse: BrowsePane(store: store)
                 }
             }
             .onChange(of: store.config) { store.save() }
+            .sheet(isPresented: $newDeck) {
+                NewDeckSheet(store: store) { page = .deck($0) }
+            }
         }
+    }
+}
+
+/// A deck of your own: a blank grid, or a copy of any deck to change.
+private struct NewDeckSheet: View {
+    @Bindable var store: Store
+    let created: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = "My Deck"
+    @State private var from: String?   // nil = a blank grid
+    @State private var columns = 4
+    @State private var rows = 3
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Form {
+                TextField("Name", text: $name)
+                Picker("Start from", selection: $from) {
+                    Text("A blank grid").tag(String?.none)
+                    ForEach(store.deckIDs, id: \.self) { Text(store.name($0)).tag(String?.some($0)) }
+                }
+                if from == nil {
+                    Stepper("Columns: \(columns)", value: $columns, in: 1...12)
+                    Stepper("Rows: \(rows)", value: $rows, in: 1...8)
+                    Text("Keys sit where they sit on your keyboard: 3 × 3 is Q W E, A S D, Z X C. You can change each one.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .formStyle(.grouped)
+            HStack {
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Create") { create() }.keyboardShortcut(.defaultAction).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding([.horizontal, .bottom], 20)
+        }
+        .frame(width: 420)
+    }
+
+    private func create() {
+        var layout = from.flatMap { store.layouts[$0] } ?? Layout.grid(name: name, columns: columns, rows: rows)
+        layout.name = name.trimmingCharacters(in: .whitespaces)
+        layout.type = nil
+        layout.author = nil
+        let id = store.addDeck(layout.normalized())
+        if let from { store.config.decks[id] = store.config.decks[from] }
+        dismiss()
+        created(id)
     }
 }
 

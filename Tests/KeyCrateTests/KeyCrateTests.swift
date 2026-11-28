@@ -196,3 +196,24 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     settings.labels = "com.apple.keylayout.US"
     #expect(DeckLabels.layout(layout, settings: settings).code(for: "z") == kVK_ANSI_Z)
 }
+
+@Test func gridsSitWhereTheirKeysAreAndDecksSaveAsFreeLayouts() throws {
+    let codes = { (layout: Layout) in layout.placed.map { $0.key.code } }
+    // 3 × 3 is Q W E, A S D, Z X C; a fourth row starts at the number row.
+    #expect(codes(Layout.grid(name: "3", columns: 3, rows: 3)) == [kVK_ANSI_Q, kVK_ANSI_W, kVK_ANSI_E, kVK_ANSI_A, kVK_ANSI_S, kVK_ANSI_D, kVK_ANSI_Z, kVK_ANSI_X, kVK_ANSI_C])
+    #expect(codes(Layout.grid(name: "4", columns: 1, rows: 4)) == [kVK_ANSI_1, kVK_ANSI_Q, kVK_ANSI_A, kVK_ANSI_Z])
+    // 9 × 6: rows past Z take the free keys left, each key once.
+    let big = Layout.grid(name: "9x6", columns: 9, rows: 6)
+    #expect(big.placed.count == 54 && Set(big.placed.compactMap(\.key.code)).count == big.placed.compactMap(\.key.code).count)
+    #expect(big.placed.compactMap(\.key.code).count == 45, "1–=, Q–], A–', Z–/: 45 keys, the rest wait for one")
+    // Saved as `keys` with places; the German Enter and the half-height arrows come back the same.
+    let mac = try Store.decode(Layout.self, from: resources.appending(path: "layouts/macbook-pro-de.json"))
+    let again = try JSONDecoder().decode(Layout.self, from: JSONEncoder().encode(mac))
+    let frames = { (layout: Layout) in layout.placed.map { [$0.x, $0.y, $0.w, $0.h] + ($0.extra.map { [$0.minX, $0.minY, $0.width, $0.height] } ?? []) } }
+    #expect(frames(again) == frames(mac))
+    // Moved so the keys start at 0, 0.
+    var moved = Layout.grid(name: "2", columns: 2, rows: 1)
+    moved.placed[0].x = -1.5
+    #expect(moved.normalized().placed.map(\.x) == [0, 2.5])
+    #expect(moved.nextFreeKey()?.code == kVK_ANSI_1)
+}

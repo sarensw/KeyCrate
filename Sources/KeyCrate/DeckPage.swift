@@ -7,7 +7,9 @@ struct DeckPage: View {
     @Bindable var store: Store
     let id: String
     var hotkeyChanged: () -> Void = {}
-    @State private var selected: String?     // legend of the key being edited, lowercased
+    var open: (String?) -> Void = { _ in }   // show another deck's page; nil = General
+    @State private var selected: Int?        // the key being edited: its index in the layout
+    @State private var snap = 0.25
     @State private var levelID: String?      // the level being edited; nil = the main one
     @State private var system = SystemState()
 
@@ -16,16 +18,18 @@ struct DeckPage: View {
             let layout = DeckLabels.layout(file, settings: store.config.deck(id))
             GeometryReader { geo in
                 let width = geo.size.width - 40
-                let units = layout.placed.map { $0.x + $0.w }.max() ?? 1
-                // As big as fits, up to 34 pt keys: the deck is about 1.11 key per unit plus its plate.
-                let unit = max(18, min(34, width / (units * 1.111 + 1.44)))
-                let sideBySide = width >= unit * (units * 1.111 + 1.44) + 330
+                let units = (layout.placed.map { $0.x + $0.w }.max() ?? 1) - (layout.placed.map(\.x).min() ?? 0)
+                // As big as fits next to the editor, up to 48 pt keys: the deck is about 1.11 key per unit plus its plate.
+                let fit = (width - 330) / (units * 1.111 + 1.44)
+                let sideBySide = fit >= 18
+                let unit = sideBySide ? min(48, fit) : max(18, min(34, width / (units * 1.111 + 1.44)))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text(store.name(id)).font(.title2.bold())
+                        header
                         settings
                         Divider()
                         levelBar
+                        keysBar(file)
                         if sideBySide {
                             HStack(alignment: .top, spacing: 16) {
                                 map(layout, unit: unit)
@@ -43,7 +47,9 @@ struct DeckPage: View {
             .onAppear {
                 system = .read()
                 // dev: `--select c` opens the deck page with C selected
-                if let i = CommandLine.arguments.firstIndex(of: "--select") { selected = CommandLine.arguments.dropFirst(i + 1).first?.lowercased() }
+                if let i = CommandLine.arguments.firstIndex(of: "--select"), let legend = CommandLine.arguments.dropFirst(i + 1).first?.lowercased() {
+                    selected = layout.placed.firstIndex { $0.key.label?.lowercased() == legend }
+                }
             }
             .onChange(of: id) { selected = nil }
         }
@@ -102,25 +108,130 @@ struct DeckPage: View {
                      look: settings.look ?? store.config.look, appearance: settings.appearance ?? store.config.appearance,
                      system: system, extensions: store.extensions,
                      dimmed: Set(settings.hidden.map { $0.lowercased() }), levels: store.config.levels,
-                     selected: selected.flatMap { layout.code(for: $0) }) { key in
-                selected = key.isAssignable ? key.label?.lowercased() : nil
-            }
-            Text("Click a key to edit it. Hidden keys are faded here; on the deck, the plate closes up around them.")
+                     selected: selected, onTap: { selected = $0 },
+                     snap: snap, onMove: store.isOwn(id) ? { move($0, to: $1) } : nil,
+                     onResize: store.isOwn(id) ? { resize($0, to: $1) } : nil)
+            Text(store.isOwn(id) ? "Click a key to edit it. Drag it to move it, or its corner to resize it."
+                 : "Click a key to edit it. Hidden keys are faded here; on the deck, the plate closes up around them.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
 
     @ViewBuilder private func editor(_ layout: Layout) -> some View {
-        if let label = selected {
-            KeyEditor(label: label, action: keyBinding(label), hidden: hiddenBinding(label),
-                      extensions: store.extensions.values.sorted { $0.name < $1.name }, levels: store.config.levels,
-                      deckLook: store.config.deck(id).look ?? store.config.look)
+        if let i = selected, layout.placed.indices.contains(i) {
+            let key = layout.placed[i].key
+            VStack(spacing: 12) {
+                if store.isOwn(id) {
+                    KeyPlacement(placed: placedBinding(i), legend: key.label,
+                                 taken: Set(layout.placed.indices.filter { $0 != i }.compactMap { layout.placed[$0].key.code })) {
+                        removeKey(i)
+                    }
+                }
+                if key.isAssignable, let label = key.label?.lowercased() {
+                    KeyEditor(label: label, action: keyBinding(label), hidden: hiddenBinding(label),
+                              extensions: store.extensions.values.sorted { $0.name < $1.name }, levels: store.config.levels,
+                              deckLook: store.config.deck(id).look ?? store.config.look)
+                } else if !store.isOwn(id) {
+                    Text("Esc closes the deck, and modifier keys never arrive as presses, so this key can't have an action.")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 80)
+                        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
         } else {
             Text("Click a key to give it an action and a look.")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 120)
                 .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
         }
+    }
+
+    // MARK: Your own decks: name, keys, places
+
+    private var header: some View {
+        Text(store.name(id)).font(.title2.bold())
+    }
+
+    @ViewBuilder private func keysBar(_ file: Layout) -> some View {
+        HStack(spacing: 10) {
+            if store.isOwn(id) {
+                TextField("Name", text: Binding { store.name(id) } set: { name in
+                    guard var layout = store.layouts[id] else { return }
+                    layout.name = name
+                    store.saveLayout(layout, id: id)
+                })
+                .frame(width: 180)
+                Button("Add Key", systemImage: "plus") { addKey() }
+                Text("Snap").foregroundStyle(.secondary)
+                Picker("Snap", selection: $snap) {
+                    Text("Grid").tag(1.0)
+                    Text("¼ key").tag(0.25)
+                    Text("Free").tag(0.0)
+                }
+                .labelsHidden().pickerStyle(.segmented).fixedSize()
+                Spacer()
+                Button("Delete Deck", role: .destructive) {
+                    store.removeDeck(id)
+                    open(nil)
+                }
+            } else {
+                Text("KeyCrate ships this deck. Copy it to move, resize, add or remove keys.").foregroundStyle(.secondary)
+                Button("Copy Deck") { copyDeck(file) }
+            }
+        }
+    }
+
+    private func placedBinding(_ i: Int) -> Binding<PlacedKey> {
+        Binding {
+            store.layouts[id].flatMap { $0.placed.indices.contains(i) ? $0.placed[i] : nil } ?? PlacedKey(key: Key(), x: 0, y: 0)
+        } set: { placed in
+            guard var layout = store.layouts[id], layout.placed.indices.contains(i) else { return }
+            layout.placed[i] = placed
+            store.saveLayout(layout, id: id)
+        }
+    }
+
+    private func move(_ i: Int, to point: CGPoint) {
+        guard var layout = store.layouts[id], layout.placed.indices.contains(i) else { return }
+        layout.placed[i].x = point.x
+        layout.placed[i].y = point.y
+        store.saveLayout(layout.normalized(), id: id)
+        selected = i
+    }
+
+    private func resize(_ i: Int, to size: CGSize) {
+        guard var layout = store.layouts[id], layout.placed.indices.contains(i) else { return }
+        layout.placed[i].key.width = size.width == 1 ? nil : size.width
+        layout.placed[i].key.height = size.height == 1 ? nil : size.height
+        store.saveLayout(layout, id: id)
+    }
+
+    /// A new key at the end of the top row, pressed with the next free key.
+    private func addKey() {
+        guard var layout = store.layouts[id] else { return }
+        let top = layout.placed.map(\.y).min() ?? 0
+        let end = layout.placed.filter { $0.y == top }.map { $0.x + $0.w }.max() ?? 0
+        layout.placed.append(PlacedKey(key: layout.nextFreeKey() ?? Key(), x: end, y: top))
+        store.saveLayout(layout, id: id)
+        selected = layout.placed.count - 1
+    }
+
+    private func removeKey(_ i: Int) {
+        guard var layout = store.layouts[id], layout.placed.indices.contains(i) else { return }
+        layout.placed.remove(at: i)
+        store.saveLayout(layout.normalized(), id: id)
+        selected = nil
+    }
+
+    /// Yours to change: same keys and settings, saved as a free layout.
+    private func copyDeck(_ file: Layout) {
+        var copy = file
+        copy.name = "My " + file.name
+        copy.type = nil
+        copy.author = nil
+        let new = store.addDeck(copy.normalized())
+        store.config.decks[new] = store.config.decks[id]
+        open(new)
     }
 
     /// The key on the level being edited.
@@ -474,5 +585,89 @@ extension KeyAction.Kind {
         case .back: "Back to the main level"
         case .text: "Type text or emoji"
         }
+    }
+}
+
+/// Where a key of your own deck sits, how big it is, and which key presses it. In key units.
+private struct KeyPlacement: View {
+    @Binding var placed: PlacedKey
+    let legend: String?      // as the deck shows it, in your keyboard's language
+    let taken: Set<Int>      // keys the deck's other keys are pressed with
+    let remove: () -> Void
+
+    var body: some View {
+        Form {
+            Section("Place and size, in keys") {
+                LabeledContent("Key to press") { TriggerRecorder(key: $placed.key, legend: legend, taken: taken) }
+                number("X", $placed.x)
+                number("Y", $placed.y)
+                number("Width", Binding { placed.w } set: { placed.key.width = $0 == 1 ? nil : max(0.25, $0) }, min: 0.25)
+                number("Height", Binding { placed.h } set: { placed.key.height = $0 == 1 ? nil : max(0.25, $0) }, min: 0.25)
+                Toggle("Second part", isOn: Binding { placed.key.w2 != nil } set: { on in
+                    placed.key.x2 = on ? -0.25 : nil
+                    placed.key.y2 = on ? 0 : nil
+                    placed.key.w2 = on ? placed.w + 0.25 : nil
+                    placed.key.h2 = on ? 1 : nil
+                })
+                if placed.key.w2 != nil {
+                    number("Part X", Binding { placed.key.x2 ?? 0 } set: { placed.key.x2 = $0 })
+                    number("Part Y", Binding { placed.key.y2 ?? 0 } set: { placed.key.y2 = $0 })
+                    number("Part width", Binding { placed.key.w2 ?? 1 } set: { placed.key.w2 = max(0.25, $0) }, min: 0.25)
+                    number("Part height", Binding { placed.key.h2 ?? 1 } set: { placed.key.h2 = max(0.25, $0) }, min: 0.25)
+                }
+                Text("Half steps make the MacBook's small arrows. A second part makes an L-shaped Enter.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                Button("Remove key", role: .destructive, action: remove)
+            }
+        }
+        .formStyle(.grouped)
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func number(_ title: String, _ value: Binding<Double>, min: Double = -40) -> some View {
+        LabeledContent(title) {
+            HStack(spacing: 4) {
+                TextField(title, value: value, format: .number.precision(.fractionLength(0...2)))
+                    .labelsHidden().multilineTextAlignment(.trailing).frame(width: 56)
+                Stepper(title, value: value, in: min...40, step: 0.25).labelsHidden()
+            }
+        }
+    }
+}
+
+/// Click, then press the key that should press this one. Esc cancels.
+private struct TriggerRecorder: View {
+    @Binding var key: Key
+    let legend: String?
+    let taken: Set<Int>
+    @State private var monitor: Any?
+
+    var body: some View {
+        Button(monitor == nil ? (legend ?? "None").uppercased() : "Press a key…") { monitor == nil ? start() : stop() }
+            .frame(minWidth: 90)
+    }
+
+    private func start() {
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let code = Int(event.keyCode)
+            if code == 53 { stop(); return nil }
+            // One key per key, and Esc and modifiers can't press anything.
+            guard !taken.contains(code), let label = KeyLabels.labels(keyboard: .ansi)[code] ?? event.charactersIgnoringModifiers, !label.isEmpty else {
+                NSSound.beep()
+                return nil
+            }
+            key.code = code
+            key.label = label.uppercased()
+            stop()
+            return nil
+        }
+    }
+
+    private func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
     }
 }
