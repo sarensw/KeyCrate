@@ -241,6 +241,14 @@ private struct KeyboardsPane: View {
         .formStyle(.grouped)
     }
 
+    /// "ANSI · Raise by Dygma, connected": the keyboards on this Mac with this deck's shape.
+    private func connected(_ id: String) -> String {
+        let shape = store.layouts[id]?.type ?? ""
+        let names = Keyboards.connected().filter { $0.shape?.rawValue == shape }
+            .map { $0.isBuiltIn ? "built-in" + ($0.language.map { ", \($0) keycaps" } ?? "") : [$0.name, $0.manufacturer].compactMap { $0 }.joined(separator: " by ") }
+        return ([shape.uppercased()] + (names.isEmpty ? [] : [names.joined(separator: "; ") + ", connected"])).joined(separator: " · ")
+    }
+
     @ViewBuilder private func keyboard(_ id: String) -> some View {
         let owned = store.config.keyboards.contains(id)
         let typing = owned && store.config.keyboard(typing: KeyboardType.current, types: store.layouts.compactMapValues(\.type)) == id
@@ -252,7 +260,7 @@ private struct KeyboardsPane: View {
                 Text(store.name(id))
                 if typing { Text("Typing now").font(.caption).foregroundStyle(.green) }
             }
-            Text((store.layouts[id]?.type ?? "").uppercased())
+            Text(connected(id))
         }
         if owned {
             Picker("Shows", selection: Binding(get: { store.config.deckShown(on: id) }, set: { deck in

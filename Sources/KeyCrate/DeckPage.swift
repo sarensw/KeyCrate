@@ -12,7 +12,8 @@ struct DeckPage: View {
     @State private var system = SystemState()
 
     var body: some View {
-        if let layout = store.layouts[id] {
+        if let file = store.layouts[id] {
+            let layout = DeckLabels.layout(file, settings: store.config.deck(id))
             GeometryReader { geo in
                 let width = geo.size.width - 40
                 let units = layout.placed.map { $0.x + $0.w }.max() ?? 1
@@ -69,6 +70,17 @@ struct DeckPage: View {
                     Text("Like macOS").tag(Appearance?.some(.system))
                 }
                 .labelsHidden().fixedSize()
+            }
+            GridRow {
+                Text("Key labels").foregroundStyle(.secondary)
+                Picker("Key labels", selection: deck.labels) {
+                    Text("Automatic").tag(String?.none)
+                    ForEach(Input.enabled(), id: \.id) { Text($0.name).tag(String?.some($0.id)) }
+                }
+                .labelsHidden().fixedSize()
+                .help("Automatic: the built-in keyboard's own keycaps, else the input source you type with")
+                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
             }
             GridRow(alignment: .top) {
                 Text("Shows up").foregroundStyle(.secondary)

@@ -115,7 +115,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Puts a keyboard on the deck and fits the panel to the screen.
     private func prepare(keyboard id: String) {
-        guard let layout = store.layouts[id] else { return say("Keyboard \"\(id)\" not found") }
+        guard let file = store.layouts[id] else { return say("Keyboard \"\(id)\" not found") }
+        // Text Input Sources only work on the main thread, where the deck is always prepared.
+        let layout = MainActor.assumeIsolated { DeckLabels.layout(file, settings: store.config.deck(id)) }
         deck.keyboard = id
         deck.layout = layout
         deck.levels = store.config.levels
