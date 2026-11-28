@@ -9,6 +9,7 @@ struct DeckPage: View {
     var hotkeyChanged: () -> Void = {}
     var open: (String?) -> Void = { _ in }   // show another deck's page; nil = General
     @State private var selected: Int?        // the key being edited: its index in the layout
+    @State private var group: Set<Int> = []  // more keys, ⌘- or ⇧-clicked: their look changes together
     @State private var snap = 0.25
     @State private var levelID: String?      // the level being edited; nil = the main one
     @State private var system = SystemState()
@@ -47,11 +48,14 @@ struct DeckPage: View {
             .onAppear {
                 system = .read()
                 // dev: `--select c` opens the deck page with C selected
-                if let i = CommandLine.arguments.firstIndex(of: "--select"), let legend = CommandLine.arguments.dropFirst(i + 1).first?.lowercased() {
-                    selected = layout.placed.firstIndex { $0.key.label?.lowercased() == legend }
+                // dev: `--select c` opens the deck page with C selected, `--select q,w,e` with a set of keys
+                if let i = CommandLine.arguments.firstIndex(of: "--select"), let legends = CommandLine.arguments.dropFirst(i + 1).first?.lowercased() {
+                    let found = legends.split(separator: ",").compactMap { legend in layout.placed.firstIndex { $0.key.label?.lowercased() == String(legend) } }
+                    selected = found.first
+                    group = Set(found.dropFirst())
                 }
             }
-            .onChange(of: id) { selected = nil }
+            .onChange(of: id) { selected = nil; group = [] }
         }
     }
 
@@ -108,17 +112,20 @@ struct DeckPage: View {
                      look: settings.look ?? store.config.look, appearance: settings.appearance ?? store.config.appearance,
                      system: system, extensions: store.extensions,
                      dimmed: Set(settings.hidden.map { $0.lowercased() }), levels: store.config.levels,
-                     selected: selected, onTap: { selected = $0 },
+                     selected: selected, also: group, onTap: tap,
                      snap: snap, onMove: store.isOwn(id) ? { move($0, to: $1) } : nil,
                      onResize: store.isOwn(id) ? { resize($0, to: $1) } : nil)
-            Text(store.isOwn(id) ? "Click a key to edit it. Drag it to move it, or its corner to resize it."
-                 : "Click a key to edit it. Hidden keys are faded here; on the deck, the plate closes up around them.")
+            Text((store.isOwn(id) ? "Click a key to edit it. Drag it to move it, or its corner to resize it."
+                  : "Click a key to edit it. Hidden keys are faded here; on the deck, the plate closes up around them.")
+                 + " ⌘-click more keys to change their look together.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
 
     @ViewBuilder private func editor(_ layout: Layout) -> some View {
-        if let i = selected, layout.placed.indices.contains(i) {
+        if let i = selected, !group.isEmpty {
+            setEditor(layout, [i] + group.sorted())
+        } else if let i = selected, layout.placed.indices.contains(i) {
             let key = layout.placed[i].key
             VStack(spacing: 12) {
                 if store.isOwn(id) {
@@ -144,6 +151,47 @@ struct DeckPage: View {
                 .frame(maxWidth: .infinity, minHeight: 120)
                 .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
         }
+    }
+
+    /// A click selects one key; ⌘- or ⇧-click adds a key to the set, or takes it out.
+    private func tap(_ i: Int) {
+        let flags = NSEvent.modifierFlags
+        guard flags.contains(.command) || flags.contains(.shift), let current = selected else {
+            selected = i
+            group = []
+            return
+        }
+        var keys = group.union([current])
+        if keys.contains(i) { keys.remove(i) } else { keys.insert(i) }
+        selected = keys.contains(i) ? i : keys.sorted().first
+        group = keys.subtracting(selected.map { [$0] } ?? [])
+    }
+
+    /// The look of several keys at once. Look and color live with a key's action, so keys without one keep the deck's.
+    private func setEditor(_ layout: Layout, _ indices: [Int]) -> some View {
+        let labels = indices.compactMap { i in
+            layout.placed.indices.contains(i) && layout.placed[i].key.isAssignable ? layout.placed[i].key.label?.lowercased() : nil
+        }
+        let keys = labels.map(keyBinding).filter { $0.wrappedValue != nil }
+        func shared<T: Equatable>(_ value: (KeyAction) -> T?) -> T? {
+            let values = keys.map { $0.wrappedValue.flatMap(value) }
+            return values.allSatisfy { $0 == values.first } ? values.first ?? nil : nil
+        }
+        return Form {
+            Section("\(labels.count) keys: " + labels.map { $0.uppercased() }.joined(separator: " ")) {
+                Picker("Look", selection: Binding { shared(\.look) } set: { look in keys.forEach { $0.wrappedValue?.look = look } }) {
+                    Text("Same as the deck (\((store.config.deck(id).look ?? store.config.look).title))").tag(Look?.none)
+                    ForEach(Look.allCases, id: \.self) { Text($0.title).tag(Look?.some($0)) }
+                }
+                ColorRow(hex: Binding { shared(\.color) } set: { hex in keys.forEach { $0.wrappedValue?.color = hex } })
+                Text(keys.count < labels.count ? "Keys without an action keep the deck's look. ⌘-click a key to add it to the set or take it out."
+                     : "⌘-click a key to add it to the set or take it out.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Your own decks: name, keys, places
@@ -221,6 +269,7 @@ struct DeckPage: View {
         layout.placed.remove(at: i)
         store.saveLayout(layout.normalized(), id: id)
         selected = nil
+        group = []
     }
 
     /// Yours to change: same keys and settings, saved as a free layout.

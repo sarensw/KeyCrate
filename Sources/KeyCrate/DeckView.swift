@@ -110,6 +110,7 @@ struct DeckView: View {
     var dimmed: Set<String> = []   // Settings: hidden keys, faded instead of gone, so you can bring them back
     var levels: [Level] = []
     var selected: Int? = nil                       // Settings: the selected key, by its index in `layout.placed`
+    var also: Set<Int> = []                        // Settings: more selected keys, edited together
     var onTap: ((Int) -> Void)? = nil
     var snap = 0.25                                // Settings: dragged keys land on multiples of this; 0 = anywhere
     var onMove: ((Int, CGPoint) -> Void)? = nil    // Settings: a key was dragged to this x, y in key units
@@ -147,11 +148,11 @@ struct DeckView: View {
                        extensionAction: key.code.flatMap { actions[$0]?.extensionRef }.flatMap { extensions[$0.id]?.action($0.action) },
                        // Live values belong to extension keys: on another level, the same letter does something else.
                        live: key.code.flatMap { actions[$0] }?.action == .ext ? key.label.flatMap { live[$0.lowercased()] } : nil,
-                       selected: selected == shown[i], solo: solo, outline: outline,
+                       selected: selected == shown[i] || also.contains(shown[i]), solo: solo, outline: outline,
                        level: key.code.flatMap { actions[$0] }.flatMap { action in levels.first { $0.id == action.target && action.action == .level } })
                     .opacity(key.label.map { dimmed.contains($0.lowercased()) } == true ? 0.3 : 1)
                     .overlay(alignment: .bottomTrailing) {
-                        if onResize != nil, selected == shown[i] { // drag the corner to resize
+                        if onResize != nil, selected == shown[i], also.isEmpty { // drag the corner to resize
                             Circle().fill(Color.accentColor)
                                 .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
                                 .frame(width: 11, height: 11)
