@@ -19,7 +19,7 @@ struct DeckPage: View {
             let layout = DeckLabels.layout(file, settings: store.config.deck(id))
             GeometryReader { geo in
                 let width = geo.size.width - 40
-                let units = (layout.placed.map { $0.x + $0.w }.max() ?? 1) - (layout.placed.map(\.x).min() ?? 0)
+                let units = (layout.placed.map { $0.x + $0.w }.max() ?? 1) - (layout.placed.map(\.x).min() ?? 0) + (store.isOwn(id) ? 2 : 0)
                 // As big as fits next to the editor, up to 48 pt keys: the deck is about 1.11 key per unit plus its plate.
                 let fit = (width - 330) / (units * 1.111 + 1.44)
                 let sideBySide = fit >= 18
@@ -31,6 +31,7 @@ struct DeckPage: View {
                         Divider()
                         levelBar
                         keysBar(file)
+                        palette
                         if sideBySide {
                             HStack(alignment: .top, spacing: 16) {
                                 map(layout, unit: unit)
@@ -116,7 +117,8 @@ struct DeckPage: View {
                      dimmed: Set(settings.hidden.map { $0.lowercased() }), levels: store.config.levels,
                      selected: selected, also: group, onTap: tap,
                      snap: snap, onMove: store.isOwn(id) ? { move($0, to: $1) } : nil,
-                     onResize: store.isOwn(id) ? { resize($0, to: $1) } : nil)
+                     onResize: store.isOwn(id) ? { resize($0, to: $1) } : nil,
+                     onDrop: drop)
             Text((store.isOwn(id) ? "Click a key to edit it. Drag it to move it, or its corner to resize it."
                   : "Click a key to edit it. Hidden keys are faded here; on the deck, the plate closes up around them.")
                  + " ⌘-click more keys to change their look together.")
@@ -155,6 +157,64 @@ struct DeckPage: View {
                 .frame(maxWidth: .infinity, minHeight: 120)
                 .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
         }
+    }
+
+    // MARK: The palette: drag an action onto a key, or between keys of your own deck for a new one
+
+    private var palette: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                Text(store.isOwn(id) ? "Drag onto a key, or between keys for a new one:" : "Drag onto a key:").foregroundStyle(.secondary)
+                ForEach(paletteItems, id: \.id) { item in
+                    Label(item.title, systemImage: item.symbol)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.quaternary, in: Capsule())
+                        .draggable(item.id)
+                }
+            }
+        }
+    }
+
+    private var paletteItems: [(id: String, title: String, symbol: String)] {
+        let symbols: [KeyAction.Kind: String] = [.open: "arrow.up.forward.app", .volumeUp: "speaker.wave.3.fill", .volumeDown: "speaker.wave.1.fill",
+                                                 .mute: "speaker.slash.fill", .input: "globe", .shell: "terminal", .text: "face.smiling"]
+        let kinds: [KeyAction.Kind] = [.open, .volumeUp, .volumeDown, .mute, .input, .shell, .text]
+        return kinds.map { ($0.rawValue, $0.title, symbols[$0] ?? "square") }
+            + store.config.levels.map { ("level:\($0.id)", "Open \($0.name)", "square.stack.3d.up") }
+            + (levelID == nil ? [] : [("back", "Back", "arrow.left")])
+            + store.extensions.values.sorted { $0.name < $1.name }.flatMap { ext in
+                ext.actions.map { ("extension:\(ext.id)/\($0.id)", $0.name, $0.symbol ?? "puzzlepiece.extension") }
+            }
+    }
+
+    /// On a key: that key gets the action, keeping its color and look. Between keys of your own deck: a new key there.
+    private func drop(_ index: Int?, at point: CGPoint, _ item: String) {
+        let kind: KeyAction?
+        if item.hasPrefix("extension:") {
+            kind = KeyAction(action: .ext, target: String(item.dropFirst("extension:".count)))
+        } else if item.hasPrefix("level:") {
+            kind = KeyAction(action: .level, target: String(item.dropFirst("level:".count)))
+        } else {
+            kind = KeyAction.Kind(rawValue: item).map { KeyAction(action: $0) }
+        }
+        guard var action = kind, var file = store.layouts[id] else { return }
+        if index == nil {
+            guard store.isOwn(id), let key = file.nextFreeKey() else { return NSSound.beep() }
+            file.placed.append(PlacedKey(key: key, x: point.x, y: point.y))
+            store.saveLayout(file, id: id)
+        }
+        let i = index ?? file.placed.count - 1
+        let shown = DeckLabels.layout(file, settings: store.config.deck(id))
+        guard shown.placed.indices.contains(i), shown.placed[i].key.isAssignable, let label = shown.placed[i].key.label?.lowercased() else {
+            return NSSound.beep()
+        }
+        let binding = keyBinding(label)
+        action.color = binding.wrappedValue?.color
+        action.look = binding.wrappedValue?.look
+        binding.wrappedValue = action
+        selected = i // the editor shows what's left to fill in, like the app to open
+        group = []
     }
 
     /// A click selects one key; ⌘- or ⇧-click adds a key to the set, or takes it out.

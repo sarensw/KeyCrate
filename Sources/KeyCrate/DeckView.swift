@@ -115,6 +115,7 @@ struct DeckView: View {
     var snap = 0.25                                // Settings: dragged keys land on multiples of this; 0 = anywhere
     var onMove: ((Int, CGPoint) -> Void)? = nil    // Settings: a key was dragged to this x, y in key units
     var onResize: ((Int, CGSize) -> Void)? = nil   // Settings: the selected key's corner was dragged to this size
+    var onDrop: ((Int?, CGPoint, String) -> Void)? = nil // Settings: a palette item dropped on a key (its index) or between keys (x, y in key units)
     @Environment(\.colorScheme) var scheme
     @State private var drag: (index: Int, by: CGSize)?
     @State private var resize: (index: Int, by: CGSize)?
@@ -170,6 +171,11 @@ struct DeckView: View {
                     .offset(drag?.index == shown[i] ? offset(to: target(shown[i], m), from: keys[i], m) : .zero)
                     .zIndex(drag?.index == shown[i] ? 1 : 0)
                     .onTapGesture { onTap?(shown[i]) }
+                    .dropDestination(for: String.self) { items, _ in
+                        guard let item = items.first, let onDrop else { return false }
+                        onDrop(shown[i], .zero, item)
+                        return true
+                    }
                     .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
                         .onChanged { drag = (shown[i], $0.translation) }
                         .onEnded { _ in
@@ -180,6 +186,16 @@ struct DeckView: View {
             }
         }
         .frame(width: width, height: height, alignment: .topLeading)
+        .padding(onMove == nil ? 0 : m.pitch) // an editable deck gets room around it, to drop new keys past its edge
+        .contentShape(Rectangle())
+        .dropDestination(for: String.self) { items, location in // between keys: where a new key goes, centered on the drop
+            guard let item = items.first, let onDrop else { return false }
+            let step = snap > 0 ? snap : 0.01
+            let room = onMove == nil ? 0 : m.pitch
+            func unit(_ points: CGFloat, _ shift: CGFloat) -> Double { (((points - room + shift - m.margin - m.pad) / m.pitch - 0.5) / step).rounded() * step }
+            onDrop(nil, CGPoint(x: unit(location.x, shift.x), y: unit(location.y, shift.y)), item)
+            return true
+        }
     }
 
     /// Where the dragged key lands, in key units, on the snap steps.
