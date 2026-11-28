@@ -1,6 +1,7 @@
 import AppKit
 import ServiceManagement
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Settings: General, which deck each keyboard shows, one page per deck, and extensions.
 /// Every change saves immediately.
@@ -95,12 +96,32 @@ private struct NewDeckSheet: View {
             }
             .formStyle(.grouped)
             HStack {
+                Button("Import a File…", action: importFile)
+                    .help("A layout exported from KeyCrate, or keyboard-layout-editor.com's Download JSON")
+                Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Create") { create() }.keyboardShortcut(.defaultAction).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding([.horizontal, .bottom], 20)
         }
         .frame(width: 420)
+    }
+
+    /// A KeyCrate layout file, or a keyboard-layout-editor.com one.
+    private func importFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let data = try Data(contentsOf: url)
+            let layout = try (try? JSONDecoder().decode(Layout.self, from: data))
+                ?? KLE.layout(data, name: url.deletingPathExtension().lastPathComponent, labels: KeyLabels.labels(keyboard: .ansi))
+            let id = store.addDeck(layout.normalized())
+            dismiss()
+            created(id)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
     }
 
     private func create() {

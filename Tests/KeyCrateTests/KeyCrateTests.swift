@@ -225,3 +225,25 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(config.keyboard(typing: "iso", types: types) == "macbook-pro-de")
     #expect(config.keyboard(typing: "jis", types: types) == "macbook-pro-us")
 }
+
+@Test func keyboardLayoutEditorFilesBecomeDecks() throws {
+    let json = #"""
+    [{"name": "Tiny ISO"},
+     ["Esc", {"x": 1}, "F1"],
+     ["~\n`", "!\n1", "@\n2"],
+     [{"w": 1.5}, "Tab", "Q", "W", {"x": 0.25, "w": 1.25, "h": 2, "w2": 1.5, "h2": 1, "x2": -0.25}, "Enter"],
+     [{"w": 2.25}, "Shift", "Brush", {"w": 2.75}, "Shift"],
+     [{"w": 6.25}, ""]]
+    """#
+    let layout = try KLE.layout(Data(json.utf8), name: "file", labels: [:])
+    #expect(layout.name == "Tiny ISO")
+    let keys = layout.placed.map { ($0.key.code, $0.x, $0.y, $0.w, $0.h) }
+    #expect(keys[1].0 == kVK_F1 && keys[1].1 == 2, "x moves the next key")
+    #expect(layout.placed.count == 13 && keys[3].0 == kVK_ANSI_1, "the key's own legend is the lower one")
+    let enter = layout.placed[8]
+    #expect(enter.key.code == kVK_Return && enter.x == 3.75 && enter.h == 2 && enter.extra == CGRect(x: 3.5, y: 2, width: 1.5, height: 1))
+    #expect(layout.placed[10].key.code == kVK_ANSI_3, "a legend no key types gets the next free key")
+    #expect(layout.placed[11].key.code == kVK_RightShift && layout.placed[11].w == 2.75)
+    #expect(layout.placed[12].key.code == kVK_Space && layout.placed[12].y == 4)
+    #expect(throws: ConfigError.self) { try KLE.layout(Data("{}".utf8), name: "x", labels: [:]) }
+}

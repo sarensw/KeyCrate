@@ -62,6 +62,8 @@ Settings → New Deck… starts from a blank grid or from a copy of any deck. A 
 - **Key to press:** click it, then press the key that should press this one.
 - **Removing keys:** leaves gaps and holes, and the plate follows any shape: a cross, a C, a strip, an L in the corner of the screen.
 
+**Sharing:** Export… on a deck page saves its layout as a file. In New Deck…, Import a File… reads one back, or reads a keyboard from [keyboard-layout-editor.com](http://www.keyboard-layout-editor.com) (its Download JSON). Legends find their keys (Esc, Tab, Shift, letters, digits); any other legend takes the next free key.
+
 Your decks are files in `~/.config/keycrate/layouts`, with each key's place and size in key units:
 
 ```json
