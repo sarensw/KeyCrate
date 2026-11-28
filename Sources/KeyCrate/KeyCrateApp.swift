@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let deck = Deck()
     private let host = ExtensionHost()
     private var panel: Panel!
+    private var shelf: NSPanel!                 // silent mode's key on screen; the panel under it only takes your key press
     private var settings: NSWindow?
     private var registeredHotkey: String?
     private var lingering = false               // silent mode: the shelf still shows the key, but your typing is back in your app
@@ -57,6 +58,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.isOpaque = false
         panel.hidesOnDeactivate = false
         panel.contentView = NSHostingView(rootView: PanelView(deck: deck) { [weak self] in self?.settingsFromDeck() })
+        // A borderless NSPanel never becomes key: after a press, the panel hands your typing back and the key stays here.
+        shelf = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        shelf.level = .floating
+        shelf.collectionBehavior = panel.collectionBehavior
+        shelf.backgroundColor = .clear
+        shelf.isOpaque = false
+        shelf.hasShadow = false
+        shelf.hidesOnDeactivate = false
+        shelf.ignoresMouseEvents = true
+        shelf.contentView = NSHostingView(rootView: ShelfView(deck: deck))
         signal(SIGPIPE, SIG_IGN) // an extension that quits early must not take KeyCrate down with it
         host.onMessage = { [weak self] in self?.received($0) }
         Command.listen(store: store)
@@ -165,6 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The panel holds clear room for the plate's shadow; the margin counts from the plate itself.
         panel.setFrameOrigin((settings.spot ?? .center).origin(for: size, in: screen, margin: settings.margin ?? 16, mouse: mouse,
                                                                 slack: DeckMetrics(unit: deck.unit).margin))
+        shelf.setFrame(panel.frame, display: false)
     }
 
     /// The keyboard to show for a physical keyboard type, among the ones you own.
@@ -184,6 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let type = KeyboardType.current
         prepare(keyboard: store.config.deckShown(on: keyboard(typing: type)))
         panel.makeKeyAndOrderFront(nil)
+        if deck.silent { shelf.orderFrontRegardless() }
         startExtensions()
         let ms = (ContinuousClock.now - start) / .milliseconds(1)
         log.info("deck shown keyboard=\(self.deck.keyboard, privacy: .public) type=\(type ?? "unknown", privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public) ms=\(ms, privacy: .public)")
@@ -193,8 +206,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pendingHide?.cancel()
         lingering = false
         holding = false
-        guard panel.isVisible else { return }
+        guard panel.isVisible || shelf.isVisible else { return }
         panel.orderOut(nil)
+        shelf.orderOut(nil)
         host.stopAll()
         deck.live = [:]
         deck.pressed = nil
@@ -209,11 +223,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
-    /// Silent mode: the shelf stays on screen a moment longer, but your typing goes back to your app right away.
+    /// Silent mode: the key stays on screen a moment longer, but your typing goes back to your app right away.
+    /// Ordering out is the only way the panel gives it back; the shelf window over it stays as it is.
     private func handBack() {
         lingering = true // losing key status must not close the shelf early
         panel.orderOut(nil)
-        panel.orderFrontRegardless()
     }
 
     /// A toast on the deck. Silent mode's shelf has no room for one, so the keyboard comes back with it.
@@ -330,9 +344,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Settings' size slider shows the real deck while dragging; nil hides it again.
     private func preview(keyboard id: String?) {
-        guard let id else { return panel.orderOut(nil) }
+        guard let id else {
+            panel.orderOut(nil)
+            return shelf.orderOut(nil)
+        }
         prepare(keyboard: id)
         panel.orderFrontRegardless()
+        if deck.silent { shelf.orderFrontRegardless() }
     }
 
     func openSettings() {

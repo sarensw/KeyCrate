@@ -2,28 +2,17 @@ import AppKit
 import SwiftUI
 
 /// Root of the deck panel: the deck, plus a toast when there is something to say.
-/// In silent mode: one key, empty until you press one you know.
+/// In silent mode the panel only takes your key press; the shelf shows in a window of its own.
 struct PanelView: View {
     let deck: Deck
     let openSettings: () -> Void
 
     var body: some View {
         if deck.showsShelf {
-            DeckView(layout: shelf, actions: deck.actions, unit: deck.unit * 1.5, look: deck.look, appearance: deck.appearance,
-                     system: deck.system, extensions: deck.extensions, live: deck.live, solo: true, levels: deck.levels)
+            ShelfView(deck: deck).opacity(0) // sizes the panel; the shelf window shows it
         } else {
             keyboard
         }
-    }
-
-    /// The pressed key fitted to the one slot, or an empty slot.
-    private var shelf: Layout {
-        var key = deck.pressed.flatMap { code in deck.layout.keys.first { $0.code == code } } ?? Key()
-        key.width = nil
-        key.height = nil
-        key.gap = nil
-        key.w2 = nil
-        return Layout(name: "", rows: [[key]])
     }
 
     private var keyboard: some View {
@@ -67,6 +56,29 @@ struct PanelView: View {
                         .padding(.bottom, m.margin)
                 }
             }
+    }
+}
+
+/// Silent mode: one key, empty until you press one you know. Its window never takes your typing, so after a press
+/// the panel behind it can hand your typing back to your app while the key stays on screen.
+struct ShelfView: View {
+    let deck: Deck
+
+    var body: some View {
+        if deck.showsShelf {
+            DeckView(layout: shelf, actions: deck.actions, unit: deck.unit * 1.5, look: deck.look, appearance: deck.appearance,
+                     system: deck.system, extensions: deck.extensions, live: deck.live, solo: true, levels: deck.levels)
+        }
+    }
+
+    /// The pressed key fitted to the one slot, or an empty slot.
+    private var shelf: Layout {
+        var key = deck.pressed.flatMap { code in deck.layout.keys.first { $0.code == code } } ?? Key()
+        key.width = nil
+        key.height = nil
+        key.gap = nil
+        key.w2 = nil
+        return Layout(name: "", rows: [[key]])
     }
 }
 
