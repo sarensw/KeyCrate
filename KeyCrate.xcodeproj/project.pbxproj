@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		1AE710F5DCF1E0923BAFC2DF /* System.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0613C100DA1FCFB71877BE36 /* System.swift */; };
+		28D23B0E55FBF27490B99A0D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E388F2250C4019BA81B7E597 /* Assets.xcassets */; };
 		2C03DB4911068130F0D3D6C7 /* layouts in Resources */ = {isa = PBXBuildFile; fileRef = 12A144A3ED5D831DFEF0C561 /* layouts */; };
 		38067FD08AE69D8C080260AB /* Marketplace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 261D120CB781122A117EFA59 /* Marketplace.swift */; };
 		54887B7B52DE6A95BD5663EF /* DeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 904BF6585FCBDF8797BD455E /* DeckView.swift */; };
@@ -26,6 +27,7 @@
 		E528BC01A4421C04020BEE38 /* Outline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8683C7C95681D3E7E0AF73A3 /* Outline.swift */; };
 		F1AD2E482F2A5A4206BAE11C /* KeyLabelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E37E7BFF629FEB84B72DB2 /* KeyLabelsTests.swift */; };
 		F240CF52A05ADA0B9727D609 /* DeckPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 531728E4B16ECA2C7551540B /* DeckPage.swift */; };
+		FFE52554FC165F270082D5E8 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = CFDAAB53E28E6CBF186A3FEA /* AppIcon.icon */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -57,6 +59,8 @@
 		96F4E220E20244C22D674B35 /* KeyCrateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyCrateTests.swift; sourceTree = "<group>"; };
 		B84376E49E54DE793E391586 /* KeyCrateTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KeyCrateTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BDDE863AD8486BC55967DE22 /* KeyCrate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KeyCrate.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CFDAAB53E28E6CBF186A3FEA /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
+		E388F2250C4019BA81B7E597 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E52A9FB3ABD83337A64EC62C /* DeckLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckLabels.swift; sourceTree = "<group>"; };
 		E6E37E7BFF629FEB84B72DB2 /* KeyLabelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyLabelsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -76,6 +80,8 @@
 		44D6C73A6683902EB8C27294 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				CFDAAB53E28E6CBF186A3FEA /* AppIcon.icon */,
+				E388F2250C4019BA81B7E597 /* Assets.xcassets */,
 				050AF50BC3E7CF348DE0277B /* config.json */,
 				12A144A3ED5D831DFEF0C561 /* layouts */,
 			);
@@ -236,6 +242,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FFE52554FC165F270082D5E8 /* AppIcon.icon in Resources */,
+				28D23B0E55FBF27490B99A0D /* Assets.xcassets in Resources */,
 				CEAB087F0A63A07AF5897561 /* config.json in Resources */,
 				2C03DB4911068130F0D3D6C7 /* layouts in Resources */,
 			);
