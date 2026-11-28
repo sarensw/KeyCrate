@@ -83,6 +83,22 @@ KeyCrate comes with an Emoji level: the 20 most used emojis on letter keys every
 - `text` types its text or emoji into the app in front. That needs Accessibility access, which macOS asks for once; until then, the text goes to the clipboard. Hold Shift to type several in a row.
 - `"fallThrough": true` lets keys without an action on the level do what they do on the main level.
 
+## The command line and AI assistants
+
+KeyCrate's own binary is a command line. The running app does the work, so the config has a single writer:
+
+```sh
+KC=/Applications/KeyCrate.app/Contents/MacOS/KeyCrate
+$KC keys                                       # what each key of your deck does
+$KC set o system-stats/cpu --title CPU         # an extension action
+$KC set f open /System/Library/CoreServices/Finder.app
+$KC set q text 🎉 --level emoji
+$KC clear g
+$KC search lights && $KC install smart-lights  # installing waits for your OK in KeyCrate
+```
+
+Settings → General → AI assistants adds the KeyCrate skill to Claude Code (`~/.claude/skills/keycrate`). Then you can ask it to "put CPU on O". It changes keys with this command, and it installs an extension only after you click Install in KeyCrate.
+
 ## Extensions
 
 An extension is a small native program (Swift recommended) with a `manifest.json`:

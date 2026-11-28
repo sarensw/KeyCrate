@@ -8,6 +8,13 @@ private let log = tb.Logger(subsystem: "app.KeyCrate", category: "lifecycle")
 struct KeyCrateApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var app
 
+    init() {
+        // `KeyCrate keys`, `KeyCrate set o system-stats/cpu`: the command line asks the running app, then quits.
+        if let name = CommandLine.arguments.dropFirst().first, Command.names.contains(name) {
+            exit(Command.send(Array(CommandLine.arguments.dropFirst())))
+        }
+    }
+
     var body: some Scene {
         MenuBarExtra("KeyCrate", image: "keycrate") {
             Button("Show Deck (\(app.deck.hotkey))") { app.show() }
@@ -52,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.contentView = NSHostingView(rootView: PanelView(deck: deck) { [weak self] in self?.settingsFromDeck() })
         signal(SIGPIPE, SIG_IGN) // an extension that quits early must not take KeyCrate down with it
         host.onMessage = { [weak self] in self?.received($0) }
+        Command.listen(store: store)
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             guard let self, !lingering else { return }
             hide()

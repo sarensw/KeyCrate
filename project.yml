@@ -29,6 +29,9 @@ targets:
       - path: Resources/layouts
         type: folder
         buildPhase: resources
+      - path: Resources/skill # the keycrate skill for AI assistants, added from Settings
+        type: folder
+        buildPhase: resources
       - path: Resources/Assets.xcassets # the menu bar symbol
       - path: Resources/AppIcon.icon # Icon Composer
     dependencies:
