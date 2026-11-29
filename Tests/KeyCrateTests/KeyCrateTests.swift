@@ -210,6 +210,26 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(DeckMetrics.unit(96, for: [], on: CGSize(width: 1512, height: 944)) == 96, "no keys to show: nothing to fit")
 }
 
+@Test func anActionLandsOnTheKeyUnderThePointer() throws {
+    let m = DeckMetrics(unit: 54)
+    let middle = { (r: CGRect) in CGPoint(x: r.midX, y: r.midY) }
+    for id in ["macbook-pro-us", "macbook-pro-de", "dygma-raise"] {
+        let keys = try Store.decode(Layout.self, from: resources.appending(path: "layouts/\(id).json")).placed
+        for i in keys.indices {
+            #expect(m.key(at: middle(m.frame(keys[i])), of: keys) == i, "\(id): \(keys[i].key.label ?? "no legend")")
+        }
+    }
+    let german = try Store.decode(Layout.self, from: resources.appending(path: "layouts/macbook-pro-de.json")).placed
+    let enter = try #require(german.firstIndex { $0.key.code == kVK_Return })
+    let upper = m.frame(try #require(german[enter].extra))
+    #expect(m.key(at: CGPoint(x: upper.minX + 2, y: upper.midY), of: german) == enter, "the L's upper part sticks out to the left")
+    // Between Q and W, the nearer one takes it. Off the deck, none does.
+    let q = try #require(german.firstIndex { $0.key.code == kVK_ANSI_Q }), right = m.frame(german[q]).maxX
+    #expect(m.key(at: CGPoint(x: right + 2, y: m.frame(german[q]).midY), of: german) == q)
+    #expect(m.key(at: CGPoint(x: right + m.gap - 2, y: m.frame(german[q]).midY), of: german) == q + 1)
+    #expect(m.key(at: .zero, of: german) == nil)
+}
+
 @Test func levelsHideMoreKeysBehindOneKey() throws {
     // The config KeyCrate starts with: its second level is set up as emojis, and D opens it.
     let layout = try Store.decode(Layout.self, from: resources.appending(path: "layouts/dygma-raise.json"))
