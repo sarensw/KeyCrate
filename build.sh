@@ -44,6 +44,6 @@ PY
 fi
 
 if [ "$1" = run ]; then
-  pkill -x KeyCrate || true
+  while pkill -x KeyCrate; do sleep 0.2; done # `open` fails (-600) while the old one is still quitting
   open "$app"
 fi
