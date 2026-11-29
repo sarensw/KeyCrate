@@ -1,0 +1,5 @@
+// A Debug build is an app of its own, so macOS never takes it for the KeyCrate you use. Its name is in Resources/Debug.
+// Signed to run locally: no Apple account needed.
+BUNDLE_ID_SUFFIX = .debug
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -

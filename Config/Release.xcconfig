@@ -1,0 +1,6 @@
+// Signed with the team's certificate. macOS ties Accessibility access to it, so access stays through new builds.
+// build.sh signs to run locally where that certificate is missing.
+DEVELOPMENT_TEAM = ZJ2TSMMJWF
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = Developer ID Application
+EXCLUDED_SOURCE_FILE_NAMES = InfoPlist.strings
