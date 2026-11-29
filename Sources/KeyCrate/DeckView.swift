@@ -122,6 +122,13 @@ struct DeckMetrics {
     func frame(_ r: CGRect) -> CGRect {
         CGRect(x: margin + pad + r.minX * pitch, y: margin + pad + r.minY * pitch, width: r.width * pitch - gap, height: r.height * pitch - gap)
     }
+
+    /// The key at a point. Half the gap between two keys belongs to each; of keys on top of each other, the top one.
+    func key(at point: CGPoint, of keys: [PlacedKey]) -> Int? {
+        keys.indices.last { i in
+            [frame(keys[i]), keys[i].extra.map { frame($0) } ?? .null].contains { $0.insetBy(dx: -gap / 2, dy: -gap / 2).contains(point) }
+        }
+    }
 }
 
 /// A deck on screen. The deck panel shows it; Settings passes `onTap` to pick keys.
@@ -146,9 +153,12 @@ struct DeckView: View {
     var onMove: ((Int, CGPoint) -> Void)? = nil    // Settings: a key was dragged to this x, y in key units
     var onResize: ((Int, CGSize) -> Void)? = nil   // Settings: the selected key's corner was dragged to this size
     var onDrop: ((Int?, CGPoint, String) -> Void)? = nil // Settings: a palette item dropped on a key (its index) or between keys (x, y in key units)
+    var movable: Set<Int> = []                     // Settings: keys whose action you can drag onto another key
+    var onSwap: ((Int, Int) -> Void)? = nil        // Settings: the first key's action was dragged onto the second key
     var room = false                               // Settings: a key of room around your own deck, to drop or drag keys past its edge
     @Environment(\.colorScheme) var scheme
-    @State private var drag: (index: Int, by: CGSize)?
+    @State private var drag: (index: Int, by: CGSize)?  // a key on the move, or, with `onSwap`, its action
+    @State private var over: Int?                       // the key the dragged action would land on
     @State private var resize: (index: Int, by: CGSize)?
 
     var body: some View {
@@ -164,6 +174,9 @@ struct DeckView: View {
         let all = frames + extras.compactMap { $0 }
         let width = (all.map(\.maxX).max() ?? 0) + m.pad + m.margin
         let height = (all.map(\.maxY).max() ?? 0) + m.pad + m.margin
+        let hit = { (point: CGPoint) in m.key(at: CGPoint(x: point.x + shift.x, y: point.y + shift.y), of: keys) }
+        // Where a dragged action lands: not where it is, and not on Esc or a modifier, which can't have one.
+        let landing = { (point: CGPoint, from: Int) in hit(point).flatMap { $0 != from && keys[$0].key.isAssignable ? shown[$0] : nil } }
         ZStack(alignment: .topLeading) {
             Plate(path: Outline.path(all.map { $0.insetBy(dx: -m.pad, dy: -m.pad) }, radius: m.pad * 1.3),
                   look: look, dark: dark, unit: unit)
@@ -175,14 +188,21 @@ struct DeckView: View {
                     Outline.path([frame, $0], radius: unit * 0.16).offsetBy(dx: -frame.minX, dy: -frame.minY)
                 }
                 let size = resize?.index == shown[i] ? m.frame(CGRect(origin: .zero, size: newSize(shown[i], m))).size : frame.size
-                KeyCap(key: key, action: key.code.flatMap { actions[$0] }, size: size, unit: unit, gap: m.gap,
-                       look: key.code.flatMap { actions[$0]?.look } ?? look, dark: dark, system: system,
-                       extensionAction: key.code.flatMap { actions[$0]?.extensionRef }.flatMap { extensions[$0.id]?.action($0.action) },
-                       // Live values belong to extension keys: on another level, the same letter does something else.
-                       live: key.code.flatMap { actions[$0] }?.action == .ext ? key.label.flatMap { live[$0.lowercased()] } : nil,
-                       selected: selected == shown[i] || also.contains(shown[i]), solo: solo, outline: outline,
-                       level: key.code.flatMap { actions[$0] }.flatMap { action in levels.first { $0.id == action.target && action.action == .level } })
-                    .opacity(key.label.map { dimmed.contains($0.lowercased()) } == true ? 0.3 : 1)
+                let cap = { (key: Key, action: KeyAction?, selected: Bool) in
+                    KeyCap(key: key, action: action, size: size, unit: unit, gap: m.gap, look: action?.look ?? look, dark: dark, system: system,
+                           extensionAction: (action?.extensionRef).flatMap { extensions[$0.id]?.action($0.action) },
+                           // Live values belong to extension keys: on another level, the same letter does something else.
+                           live: action?.action == .ext ? key.label.flatMap { live[$0.lowercased()] } : nil,
+                           selected: selected, solo: solo, outline: outline,
+                           level: action.flatMap { action in levels.first { $0.id == action.target && action.action == .level } })
+                }
+                let action = key.code.flatMap { actions[$0] }
+                let moving = onSwap != nil && drag != nil
+                let lifted = moving && drag?.index == shown[i], lands = moving && over == shown[i]
+                // While its action is dragged, a key shows what it would get instead.
+                let instead = lifted ? over.flatMap { movable.contains($0) ? layout.placed[$0].key.code : nil }.flatMap { actions[$0] } : action
+                cap(key, instead, moving ? lands : selected == shown[i] || also.contains(shown[i]))
+                    .opacity(key.label.map { dimmed.contains($0.lowercased()) } == true && !lands ? 0.3 : 1)
                     .overlay(alignment: .bottomTrailing) {
                         if onResize != nil, selected == shown[i], also.isEmpty { // drag the corner to resize
                             Circle().fill(Color.accentColor)
@@ -199,7 +219,7 @@ struct DeckView: View {
                         }
                     }
                     .offset(x: frame.minX, y: frame.minY)
-                    .offset(drag?.index == shown[i] ? offset(to: target(shown[i], m), from: keys[i], m) : .zero)
+                    .offset(drag?.index == shown[i] && !lifted ? offset(to: target(shown[i], m), from: keys[i], m) : .zero)
                     .zIndex(drag?.index == shown[i] ? 1 : 0)
                     .onTapGesture { onTap?(shown[i]) }
                     .dropDestination(for: String.self) { items, _ in
@@ -207,16 +227,29 @@ struct DeckView: View {
                         onDrop(shown[i], .zero, item)
                         return true
                     }
-                    .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
-                        .onChanged { drag = (shown[i], $0.translation) }
-                        .onEnded { _ in
-                            let to = target(shown[i], m)
+                    .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("deck"))
+                        .onChanged {
+                            drag = (shown[i], $0.translation)
+                            over = landing($0.location, i)
+                        }
+                        .onEnded {
+                            let to = target(shown[i], m), other = landing($0.location, i)
                             drag = nil
                             onMove?(shown[i], to)
-                        }, including: onMove == nil ? .subviews : .all)
+                            if let other { onSwap?(shown[i], other) }
+                        }, including: onMove != nil || movable.contains(shown[i]) ? .all : .subviews)
+                if lifted, let drag { // its action, under the pointer
+                    cap(Key(), action, false)
+                        .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+                        .opacity(0.85)
+                        .offset(x: frame.minX + drag.by.width, y: frame.minY + drag.by.height)
+                        .zIndex(2)
+                        .allowsHitTesting(false)
+                }
             }
         }
         .frame(width: width, height: height, alignment: .topLeading)
+        .coordinateSpace(.named("deck"))
         .padding(room ? m.pitch : 0)
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { items, location in // between keys: where a new key goes, centered on the drop

@@ -44,7 +44,7 @@ In `config.json`:
 
 In Settings, each deck's page has three tabs:
 
-- **Keys:** the deck as wide as the page. Click a key to give it an action and a look, in the editor below the deck. ⌘-click several keys to give them one look or color together.
+- **Keys:** the deck as wide as the page. Click a key to give it an action and a look, in the editor below the deck. Drag a key onto another to move its action there; if that one has an action too, they trade places. ⌘-click several keys to give them one look or color together.
 - **Layout:** hide keys you don't use, or, on your own decks, move, resize, add and remove keys.
 - **General:** the deck's look, appearance, key labels, and where on the screen it shows up.
 

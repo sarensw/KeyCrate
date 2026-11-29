@@ -145,6 +145,9 @@ struct DeckPage: View {
         // Your own deck gets a key of room on each side, to drop or drag keys past its edge.
         let units = (layout.placed.map { $0.x + $0.w }.max() ?? 1) - (layout.placed.map(\.x).min() ?? 0) + (store.isOwn(id) ? 2 : 0)
         let unit = max(18, min(56, width / (units * 1.111 + 1.44))) // about 1.11 key per unit, plus the plate
+        let movable = layout.placed.indices.filter { // what a level uses from Main stays there
+            layout.placed[$0].key.isAssignable && layout.placed[$0].key.label.flatMap { keyBinding($0.lowercased()).wrappedValue } != nil
+        }
         return VStack(spacing: 6) {
             DeckView(layout: layout, actions: store.config.actions(in: layout, level: editing ? nil : levelID), unit: unit,
                      look: settings.look ?? store.config.look, appearance: settings.appearance ?? store.config.appearance,
@@ -153,8 +156,9 @@ struct DeckPage: View {
                      selected: selected, also: editing ? [] : group, onTap: editing ? { selected = $0; group = [] } : tap,
                      snap: snap, onMove: own ? { move($0, to: $1) } : nil,
                      onResize: own ? { resize($0, to: $1) } : nil,
-                     onDrop: editing ? nil : drop, room: store.isOwn(id))
-            Text(!editing ? "Click a key to edit it. ⌘-click more keys to change their look together."
+                     onDrop: editing ? nil : drop, movable: editing ? [] : Set(movable),
+                     onSwap: editing ? nil : { swap($0, $1, in: layout) }, room: store.isOwn(id))
+            Text(!editing ? "Click a key to edit it. Drag it onto another key to move its action. ⌘-click more keys to change their look together."
                  : own ? "Click a key to place it. Drag it to move it, or its corner to resize it."
                  : "Click a key to hide it. Hidden keys are faded here; on the deck, the plate closes up around them.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -273,8 +277,26 @@ struct DeckPage: View {
         action.color = binding.wrappedValue?.color
         action.look = binding.wrappedValue?.look
         binding.wrappedValue = action
+        bringBack(label)
         selected = i // the editor shows what's left to fill in, like the app to open
         group = []
+    }
+
+    /// One key's action goes to another key, and the one that was there comes back: nothing gets lost.
+    private func swap(_ a: Int, _ b: Int, in layout: Layout) {
+        guard let from = layout.placed[a].key.label?.lowercased(), let to = layout.placed[b].key.label?.lowercased() else { return }
+        let here = keyBinding(from), there = keyBinding(to)
+        (here.wrappedValue, there.wrappedValue) = (there.wrappedValue, here.wrappedValue)
+        bringBack(from)
+        bringBack(to)
+        selected = b
+        group = []
+    }
+
+    /// A hidden key that got an action shows again, or the action would be gone from the deck.
+    private func bringBack(_ label: String) {
+        let hidden = hiddenBinding(label)
+        if hidden.wrappedValue, keyBinding(label).wrappedValue != nil { hidden.wrappedValue = false }
     }
 
     /// A click selects one key; ⌘- or ⇧-click adds a key to the set, or takes it out.
