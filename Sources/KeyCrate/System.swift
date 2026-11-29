@@ -18,7 +18,7 @@ enum Actions {
         case .input: Input.select(action.target)
         case .shell: shell(action.target)
         case .ext: break // the extension host delivers the press
-        case .level, .back, .text: break // the deck handles these: they change what it shows, or type into your app
+        case .level, .back, .nextLevel, .previousLevel, .text: break // the deck handles these: they change what it shows, or type into your app
         }
     }
 

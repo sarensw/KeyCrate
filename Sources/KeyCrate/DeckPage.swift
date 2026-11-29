@@ -242,6 +242,7 @@ struct DeckPage: View {
         return kinds.map { ($0.rawValue, $0.title, symbols[$0] ?? "square") }
             + store.config.levels.map { ("level:\($0.id)", "Open \($0.name)", "square.stack.3d.up") }
             + (levelID == nil ? [] : [("back", "Back", "arrow.left")])
+            + (store.config.levels.isEmpty ? [] : [("nextLevel", "Next level", "chevron.forward.2"), ("previousLevel", "Previous level", "chevron.backward.2")])
             + store.extensions.values.sorted { $0.name < $1.name }.flatMap { ext in
                 ext.actions.map { ("extension:\(ext.id)/\($0.id)", $0.name, $0.symbol ?? "puzzlepiece.extension") }
             }
@@ -414,7 +415,7 @@ struct DeckPage: View {
 
     private var levelIndex: Int? { levelID.flatMap { id in store.config.levels.firstIndex { $0.id == id } } }
 
-    /// Main and every level: pick one to edit its keys; a level also has a name, a symbol and its own shortcut.
+    /// Main and every level: pick one to edit its keys; a level also has a name and its own shortcut.
     @ViewBuilder private var levelBar: some View {
         HStack(spacing: 8) {
             Picker("Level", selection: $levelID) {
@@ -428,7 +429,7 @@ struct DeckPage: View {
             Button("Add Level") {
                 var n = store.config.levels.count + 2
                 while store.config.levels.contains(where: { $0.id == "level-\(n)" }) { n += 1 } // ids stay unique after a removal
-                let level = Level(id: "level-\(n)", name: "Level \(n)", symbol: "star")
+                let level = Level(id: "level-\(n)", name: "Level \(n)")
                 store.config.levels.append(level)
                 levelID = level.id
             }
@@ -438,9 +439,6 @@ struct DeckPage: View {
                 GridRow {
                     Text("Name").foregroundStyle(.secondary)
                     TextField("Name", text: $store.config.levels[i].name).labelsHidden().frame(width: 160)
-                    Text("Emoji or symbol").foregroundStyle(.secondary)
-                    TextField("Symbol", text: Binding { store.config.levels[i].symbol ?? "" } set: { store.config.levels[i].symbol = $0.isEmpty ? nil : $0 })
-                        .labelsHidden().frame(width: 120)
                 }
                 GridRow {
                     Text("Opens directly with").foregroundStyle(.secondary)
@@ -788,6 +786,8 @@ extension KeyAction.Kind {
         case .ext: "Extension"
         case .level: "Open a level"
         case .back: "Back to the main level"
+        case .nextLevel: "Next level"
+        case .previousLevel: "Previous level"
         case .text: "Type text or emoji"
         }
     }

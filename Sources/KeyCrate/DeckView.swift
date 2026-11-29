@@ -526,6 +526,8 @@ struct KeyCap: View {
         case .ext: live?.symbol ?? extensionAction?.symbol ?? "puzzlepiece.extension"
         case .level: "square.stack.3d.up"
         case .back: "arrow.left"
+        case .nextLevel: "chevron.forward.2"
+        case .previousLevel: "chevron.backward.2"
         case .text: "text.cursor"
         }
     }
@@ -539,6 +541,8 @@ struct KeyCap: View {
         case .shell, .ext: nil
         case .level: level?.name
         case .back: "Back"
+        case .nextLevel: "Next"
+        case .previousLevel: "Previous"
         case .text: (action.target?.count ?? 0) > 2 ? action.target : nil
         }
     }
@@ -616,7 +620,7 @@ struct KeyStyle {
         case .shell: "#2C2C2E"
         case .ext: "#7B3FC4"
         case .level, .text: "#3A3A3C"
-        case .back: "#005BB5"
+        case .back, .nextLevel, .previousLevel: "#005BB5"
         }
     }
 

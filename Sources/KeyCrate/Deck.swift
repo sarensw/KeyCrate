@@ -198,6 +198,7 @@ struct KeyAction: Codable, Equatable {
         case open, volumeUp, volumeDown, mute, input, shell, ext = "extension"
         case level   // target: the level's id; the deck shows that level's keys
         case back    // back to the main level
+        case nextLevel, previousLevel // through Main and every level, and round again
         case text    // target: text or an emoji, typed into the app in front
     }
     var action: Kind
@@ -302,8 +303,10 @@ struct Config: Codable, Equatable {
     func actions(in layout: Layout, level id: String? = nil) -> [Int: KeyAction] {
         var byCode: [Int: KeyAction] = [:]
         let level = id.flatMap { id in levels.first { $0.id == id } }
+        // Main's Next and Previous work on every level, so the same key goes all the way round. A level's own keys win.
+        let around = keys.filter { $0.value.action == .nextLevel || $0.value.action == .previousLevel }
         // A level's own keys; keys it leaves empty fall through to the main level when it says so.
-        let sources = level.map { $0.fallThrough == true ? [keys, $0.keys] : [$0.keys] } ?? [keys]
+        let sources = level.map { [$0.fallThrough == true ? keys : around, $0.keys] } ?? [keys]
         for source in sources {
             for (label, action) in source {
                 if let code = layout.code(for: label) { byCode[code] = action }
@@ -313,6 +316,14 @@ struct Config: Codable, Equatable {
     }
 
     func level(_ id: String?) -> Level? { id.flatMap { id in levels.first { $0.id == id } } }
+
+    /// The level `steps` after this one, with Main first and the last one leading back to it. nil is Main.
+    func level(_ steps: Int, from id: String?) -> Level? {
+        let count = levels.count + 1
+        let here = levels.firstIndex { $0.id == id }.map { $0 + 1 } ?? 0
+        let there = ((here + steps) % count + count) % count
+        return there == 0 ? nil : levels[there - 1]
+    }
 
     /// The keyboard to show while you type on one of this physical type.
     // ponytail: ANSI/ISO/JIS only, so two keyboards of one type look alike (the first listed wins).
