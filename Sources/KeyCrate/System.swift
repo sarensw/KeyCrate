@@ -8,10 +8,11 @@ import tb
 private let log = tb.Logger(subsystem: "app.KeyCrate", category: "actions")
 
 enum Actions {
-    static func run(_ action: KeyAction) {
+    /// `inBackground`: Shift holds the deck open for more keys, so what opens must not take the keyboard.
+    static func run(_ action: KeyAction, inBackground: Bool = false) {
         log.info("run action=\(action.action.rawValue, privacy: .public)")
         switch action.action {
-        case .open: open(action.target)
+        case .open: open(action.target, inBackground: inBackground)
         case .volumeUp: Volume.step(+1)
         case .volumeDown: Volume.step(-1)
         case .mute: Volume.muted.toggle()
@@ -27,9 +28,32 @@ enum Actions {
         target.contains("://") ? URL(string: target) : URL(fileURLWithPath: (target as NSString).expandingTildeInPath)
     }
 
-    static func open(_ target: String?) {
-        if let target, let url = url(for: target), NSWorkspace.shared.open(url) { return }
-        log.error("open failed target=\(target ?? "nil", privacy: .public)")
+    static func open(_ target: String?, inBackground: Bool = false) {
+        guard inBackground else {
+            if let target, let url = url(for: target), NSWorkspace.shared.open(url) { return }
+            return log.error("open failed target=\(target ?? "nil", privacy: .public)")
+        }
+        guard let target, let url = url(for: target) else { return }
+        let quietly = NSWorkspace.OpenConfiguration()
+        quietly.activates = false
+        let done = { (_: NSRunningApplication?, error: Error?) in
+            if let error { log.error("open failed target=\(target, privacy: .public) reason=\("\(error)", privacy: .public)") }
+        }
+        if isApp(url) {
+            NSWorkspace.shared.openApplication(at: url, configuration: quietly, completionHandler: done)
+        } else {
+            NSWorkspace.shared.open(url, configuration: quietly, completionHandler: done)
+        }
+    }
+
+    private static func isApp(_ url: URL) -> Bool { url.isFileURL && url.pathExtension == "app" }
+
+    /// The app behind a target: itself, or the one that opens this file, folder or web page.
+    /// Other links (raycast://…) bring up what they need on their own.
+    static func app(for target: String) -> URL? {
+        guard let url = url(for: target) else { return nil }
+        if isApp(url) { return url }
+        return url.isFileURL || ["http", "https"].contains(url.scheme) ? NSWorkspace.shared.urlForApplication(toOpen: url) : nil
     }
 
     private static func shell(_ command: String?) {

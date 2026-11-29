@@ -47,7 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settings: NSWindow?
     private var registeredHotkey: String?
     private var lingering = false               // silent mode: the shelf still shows the key, but your typing is back in your app
-    private var holding = false                 // a key ran with Shift down: the deck stays until Shift comes up
+    private var holding: Timer?                 // a key ran with Shift down: the deck stays until Shift comes up
+    private var front: String?                  // the last thing opened meanwhile: it comes to the front when Shift comes up
     private var pendingHide: DispatchWorkItem?
     private var levelHotkeys: [UInt32: String] = [:]  // hotkey id → the level it opens
 
@@ -74,15 +75,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         host.onMessage = { [weak self] in self?.received($0) }
         Command.listen(store: store)
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
-            guard let self, !lingering else { return }
+            guard let self, !lingering, holding == nil else { return }
             hide()
         }
-        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, panel.isVisible else { return event }
-            if event.type == .flagsChanged {
-                if holding, !event.modifierFlags.contains(.shift) { hide() } // done with the repeated presses
-                return event
-            }
             // A key that never shows up here (Escape?) was taken before KeyCrate got it, e.g. by another app's event tap.
             log.debug("deck received code=\(event.keyCode, privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public)")
             guard panel.isKeyWindow else { return event }
@@ -218,7 +215,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func hide() {
         pendingHide?.cancel()
         lingering = false
-        holding = false
+        holding?.invalidate()
+        holding = nil
+        front = nil
         guard panel.isVisible || shelf.isVisible else { return }
         panel.orderOut(nil)
         shelf.orderOut(nil)
@@ -227,6 +226,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         deck.pressed = nil
         deck.level = nil
         log.info("deck hidden")
+    }
+
+    /// While Shift is down, the deck stays open and keeps the keyboard, whatever an app it opened does.
+    /// That app may get Shift coming up, so the deck looks for it instead of waiting to be told.
+    private func hold() {
+        guard holding == nil else { return }
+        let timer = Timer(timeInterval: 0.02, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            if !NSEvent.modifierFlags.contains(.shift) {
+                letGo()
+            } else if !panel.isKeyWindow {
+                panel.makeKeyAndOrderFront(nil)
+                if panel.isKeyWindow { log.info("deck took the keyboard back") }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        holding = timer
+    }
+
+    /// Shift came up: the deck closes, and what was opened last comes to the front, as if opened one after the other.
+    private func letGo() {
+        let last = front
+        hide()
+        log.info("shift up front=\(last != nil, privacy: .public)")
+        if let app = last.flatMap(Actions.app(for:)) { NSWorkspace.shared.openApplication(at: app, configuration: .init()) }
     }
 
     private func hide(after seconds: Double) {
@@ -263,7 +287,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func received(_ message: ExtensionMessage) {
-        if let target = message.open { Actions.open(target) } // also after the press closed the deck
+        if let target = message.open { // also after the press closed the deck
+            Actions.open(target, inBackground: holding != nil)
+            if holding != nil { front = target }
+        }
         guard panel.isVisible else { return }
         var live = deck.live[message.key] ?? Live()
         if let title = message.title { live.title = title }
@@ -310,7 +337,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Every key closes the deck, unless Shift is down: then it stays for more presses (volume, moving windows)
         // until Shift comes up. Holding the key repeats it.
         let held = event.modifierFlags.contains(.shift)
-        if event.isARepeat, !held { return }
+        if event.isARepeat, !held || action.action == .open { return } // held down, volume goes on, but an app opens once
         if let ref {
             guard let ext, let label = deck.layout.keys.first(where: { $0.code == code })?.label?.lowercased() else {
                 return say("Extension \(ref.id) is not installed")
@@ -320,7 +347,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if deck.showsShelf { deck.pressed = code }
         if held {
-            holding = true
+            hold()
+            if action.action == .open { front = action.target }
         } else if deck.showsShelf {
             handBack()
             hide(after: 0.5)
@@ -328,7 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hide()
         }
         if action.action == .text, let text = action.target { type(text, held: held) }
-        Actions.run(action)
+        Actions.run(action, inBackground: held)
         if held || deck.showsShelf { deck.system = .read() } // what's still on screen shows the result: volume, muted, the new layout
         log.info("action ran kind=\(action.action.rawValue, privacy: .public) held=\(held, privacy: .public) shelf=\(self.deck.showsShelf, privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public)")
     }
