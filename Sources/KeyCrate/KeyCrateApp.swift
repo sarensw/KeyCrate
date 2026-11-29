@@ -27,7 +27,9 @@ struct KeyCrateApp: App {
 
 /// Borderless panels refuse key status by default; the deck needs it to receive key presses.
 final class Panel: NSPanel {
-    override var canBecomeKey: Bool { true }
+    /// A preview for Settings: it takes neither your typing nor clicks, whatever AppKit would hand it.
+    var onlyToLookAt = false { didSet { ignoresMouseEvents = onlyToLookAt } }
+    override var canBecomeKey: Bool { !onlyToLookAt }
     /// The panel's edge is clear room for the plate's shadow; `Spot` keeps the plate itself on screen,
     /// so AppKit must not push the panel below the menu bar.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
@@ -136,24 +138,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func prepare(keyboard id: String) {
         guard let file = store.layouts[id] else { return say("Keyboard \"\(id)\" not found") }
         // Text Input Sources only work on the main thread, where the deck is always prepared.
-        let layout = MainActor.assumeIsolated { DeckLabels.layout(file, settings: store.config.deck(id)) }
-        deck.keyboard = id
-        deck.layout = layout
-        deck.levels = store.config.levels
-        deck.actions = store.config.actions(in: layout, level: deck.level?.id)
-        deck.hideUnassigned = store.config.hideUnassigned
         let settings = store.config.deck(id)
-        deck.look = settings.look ?? store.config.look
-        deck.appearance = settings.appearance ?? store.config.appearance
+        let layout = MainActor.assumeIsolated { DeckLabels.layout(file, settings: settings) }
+        deck.keyboard = id
+        deck.hideUnassigned = store.config.hideUnassigned
         deck.hidden = Set(settings.hidden.map { $0.lowercased() })
         deck.silent = store.config.silent
-        deck.extensions = store.extensions
-        deck.system = .read()
+        put(layout, look: settings)
         fit()
     }
 
-    /// Sizes the panel to what it shows, the keyboard or silent mode's shelf, and puts it on the deck's spot.
-    private func fit() {
+    private func put(_ layout: Layout, look settings: DeckSettings) {
+        deck.layout = layout
+        deck.levels = store.config.levels
+        deck.actions = store.config.actions(in: layout, level: deck.level?.id)
+        deck.look = settings.look ?? store.config.look
+        deck.appearance = settings.appearance ?? store.config.appearance
+        deck.extensions = store.extensions
+        deck.system = .read()
+    }
+
+    /// Sizes the panel to what it shows, the keyboard or silent mode's shelf, and puts it on the deck's spot,
+    /// or, as a preview, at the bottom of a screen.
+    private func fit(bottomOf previewScreen: NSScreen? = nil) {
         deck.unit = store.config.size
         panel.hasShadow = false // the plate casts its own shadow, in its own shape
         let view = panel.contentView!
@@ -162,8 +169,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         view.layoutSubtreeIfNeeded()
         var size = view.fittingSize
         let mouse = NSEvent.mouseLocation
-        let display = store.config.screen == .main ? NSScreen.screens.first
-            : NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        let display = previewScreen ?? (store.config.screen == .main ? NSScreen.screens.first
+            : NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main)
         guard let screen = display?.visibleFrame else { return }
         let scale = min(1, screen.width * 0.95 / size.width, screen.height * 0.9 / size.height)
         if scale < 1 { // never bigger than the screen, e.g. a big key size on the laptop display
@@ -174,8 +181,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.setContentSize(size)
         let settings = store.config.deck(deck.keyboard)
         // The panel holds clear room for the plate's shadow; the margin counts from the plate itself.
-        panel.setFrameOrigin((settings.spot ?? .center).origin(for: size, in: screen, margin: settings.margin ?? 16, mouse: mouse,
-                                                                slack: DeckMetrics(unit: deck.unit).margin))
+        let spot = previewScreen == nil ? settings.spot ?? .center : .bottom
+        panel.setFrameOrigin(spot.origin(for: size, in: screen, margin: settings.margin ?? 16, mouse: mouse,
+                                         slack: DeckMetrics(unit: deck.unit).margin))
         shelf.setFrame(panel.frame, display: false)
     }
 
@@ -192,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let start = ContinuousClock.now
         hide() // fresh every time, e.g. when the shelf is still showing the last key
         reload()
+        panel.onlyToLookAt = false
         deck.level = store.config.level(level)
         let type = KeyboardType.current
         prepare(keyboard: store.config.deckShown(on: keyboard(typing: type)))
@@ -344,19 +353,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Settings' size slider shows the real deck while dragging; nil hides it again.
     private func preview(keyboard id: String?) {
+        pendingHide?.cancel() // a look preview's end must not end this one
         guard let id else {
             panel.orderOut(nil)
             return shelf.orderOut(nil)
         }
+        panel.onlyToLookAt = true
         prepare(keyboard: id)
         panel.orderFrontRegardless()
         if deck.silent { shelf.orderFrontRegardless() }
+    }
+
+    /// A look for real, while you change it in Settings: the deck itself, as 9 × 4 of your own keys, for a few seconds.
+    /// At the bottom of Settings' screen, clicks go through it, and it never takes your typing.
+    private func previewLook(of id: String?) {
+        if !panel.onlyToLookAt || !panel.isVisible { hide() } // going back and forth between looks stays in place
+        panel.onlyToLookAt = true
+        let own = id.map { store.config.deck($0) } ?? DeckSettings()
+        deck.hideUnassigned = false
+        deck.hidden = []
+        deck.silent = false
+        put(MainActor.assumeIsolated { DeckLabels.layout(.grid(name: "", columns: 9, rows: 4), settings: own) }, look: own)
+        fit(bottomOf: settings?.screen ?? NSScreen.main)
+        panel.orderFrontRegardless()
+        hide(after: 6)
+        log.info("look previewed look=\(self.deck.look.rawValue, privacy: .public) appearance=\(self.deck.appearance.rawValue, privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public)")
     }
 
     func openSettings() {
         reload()
         if settings == nil {
             let view = SettingsView(store: store, preview: { [weak self] in self?.preview(keyboard: $0) },
+                                    previewLook: { [weak self] in self?.previewLook(of: $0) },
                                     hotkeyChanged: { [weak self] in self?.registerHotkey() })
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "KeyCrate Settings"
@@ -369,8 +397,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                let size = CommandLine.arguments.dropFirst(i + 1).first?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
                 window.setContentSize(NSSize(width: size[0], height: size[1]))
             }
-            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
+            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
                 NSApp.setActivationPolicy(.accessory) // back to menu bar only
+                if let self, panel.onlyToLookAt { hide() } // a preview goes with Settings
             }
             window.center()
             settings = window
