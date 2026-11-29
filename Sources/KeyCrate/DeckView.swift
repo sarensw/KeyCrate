@@ -6,6 +6,7 @@ import SwiftUI
 struct PanelView: View {
     let deck: Deck
     let openSettings: () -> Void
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if deck.showsShelf {
@@ -17,6 +18,7 @@ struct PanelView: View {
 
     private var keyboard: some View {
         let m = DeckMetrics(unit: deck.unit)
+        let dark = deck.appearance == .dark || (deck.appearance == .system && scheme == .dark)
         return DeckView(layout: deck.layout, actions: deck.actions, unit: deck.unit, look: deck.look, appearance: deck.appearance,
                         hideUnassigned: deck.hideUnassigned, hidden: deck.hidden, system: deck.system,
                         extensions: deck.extensions, live: deck.live, levels: deck.levels)
@@ -32,17 +34,20 @@ struct PanelView: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                // A badge on the plate's top right corner, whatever the deck's shape.
+                // A badge on the plate's top right corner, whatever the deck's shape. The opposite of the plate, with
+                // an edge in the plate's tone, so it shows on the deck and on any desktop.
                 Button(action: openSettings) {
                     Image(systemName: "gearshape.fill")
-                        .font(.system(size: deck.unit * 0.2))
-                        .frame(width: deck.unit * 0.36, height: deck.unit * 0.36)
-                        .background(.regularMaterial, in: Circle())
+                        .font(.system(size: deck.unit * 0.27))
+                        .foregroundStyle(dark ? Color.black : .white)
+                        .frame(width: deck.unit * 0.5, height: deck.unit * 0.5)
+                        .background(Circle().fill(dark ? Color.white : Color(hex: "#1D1D1F")!))
+                        .overlay(Circle().strokeBorder(dark ? Color.black.opacity(0.85) : .white, lineWidth: 2))
+                        .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .padding(.top, m.margin - deck.unit * 0.18)
-                .padding(.trailing, m.margin - deck.unit * 0.18)
+                .padding(.top, m.margin - deck.unit * 0.25)
+                .padding(.trailing, m.margin - deck.unit * 0.25)
                 .help("Settings (⌘,)")
             }
             .overlay(alignment: .bottom) {
