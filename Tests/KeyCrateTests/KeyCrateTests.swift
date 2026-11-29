@@ -168,20 +168,20 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
 }
 
 @Test func levelsHideMoreKeysBehindOneKey() throws {
-    // A config from before levels gets the Emoji level, behind D when D is free.
-    let old = try JSONDecoder().decode(Config.self, from: Data(#"{"keys": {"c": {"action": "mute"}}}"#.utf8))
-    #expect(old.levels.map(\.id) == ["emoji"] && old.keys["d"] == KeyAction(action: .level, target: "emoji"))
-    let taken = try JSONDecoder().decode(Config.self, from: Data(#"{"keys": {"d": {"action": "mute"}}}"#.utf8))
-    #expect(taken.keys["d"]?.action == .mute, "D already does something: left alone")
-    // The ready-made Emoji level: 20 emojis on letters, D goes back.
-    #expect(Level.emoji.keys.values.filter { $0.action == .text }.count == 20 && Level.emoji.keys["d"]?.action == .back)
-    // A level's own keys, and the main level's where it says so.
+    // The config KeyCrate starts with: its second level is set up as emojis, and D opens it.
     let layout = try Store.decode(Layout.self, from: resources.appending(path: "layouts/dygma-raise.json"))
-    var config = old
-    #expect(config.actions(in: layout, level: "emoji")[kVK_ANSI_C] == nil, "C mutes on main, nothing on Emoji")
+    var config = try Store.decode(Config.self, from: resources.appending(path: "config.json"))
+    let second = try #require(config.levels.first)
+    #expect(second.id == "level-2" && second.keys.values.filter { $0.action == .text }.count == 20 && second.keys["d"]?.action == .back)
+    #expect(config.actions(in: layout)[kVK_ANSI_D] == KeyAction(action: .level, target: second.id))
+    #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_Q] == KeyAction(action: .text, target: "😂"))
+    // A level's own keys, and the main level's where it says so.
+    #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_C] == nil, "C opens Calendar on main, nothing on the second level")
     config.levels[0].fallThrough = true
-    #expect(config.actions(in: layout, level: "emoji")[kVK_ANSI_C]?.action == .mute)
-    #expect(config.actions(in: layout, level: "emoji")[kVK_ANSI_Q] == KeyAction(action: .text, target: "😂"))
+    #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_C]?.action == .open)
+    // Nothing adds levels to a config that has none.
+    let bare = try JSONDecoder().decode(Config.self, from: Data(#"{"keys": {"c": {"action": "mute"}}}"#.utf8))
+    #expect(bare.levels.isEmpty && bare.keys["d"] == nil)
 }
 
 @MainActor @Test func keycapsFollowTheInputSourceAndConfigKeysFollowTheLetter() throws {

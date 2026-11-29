@@ -53,7 +53,7 @@ struct DeckPage: View {
             }
             .onAppear {
                 system = .read()
-                // dev: `--level emoji` opens the deck page on that level
+                // dev: `--level level-2` opens the deck page on that level
                 if let i = CommandLine.arguments.firstIndex(of: "--level") { levelID = CommandLine.arguments.dropFirst(i + 1).first }
                 // dev: `--select c` opens the deck page with C selected, `--select q,w,e` with a set of keys
                 if let i = CommandLine.arguments.firstIndex(of: "--select"), let legends = CommandLine.arguments.dropFirst(i + 1).first?.lowercased() {
