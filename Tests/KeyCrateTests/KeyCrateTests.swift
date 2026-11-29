@@ -1,6 +1,7 @@
 import Carbon.HIToolbox
 import CryptoKit
 import Foundation
+import class SwiftUI.NSHostingView
 import Testing
 @testable import KeyCrate
 
@@ -165,6 +166,25 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(HotkeyRecorder.display("cmd+space") == "⌘ Space" && HotkeyRecorder.display("ctrl+opt+k") == "⌃⌥ K")
     let raycast = try #require(HotkeyConflicts.parse("Command-49"))
     #expect(raycast.code == 49 && raycast.modifiers == UInt32(cmdKey))
+}
+
+@MainActor @Test func theSizePreviewsKeysAreAsBigAsTheRealDecks() throws {
+    for id in ["macbook-pro-us", "macbook-pro-de", "dygma-raise"] {
+        let layout = try Store.decode(Layout.self, from: resources.appending(path: "layouts/\(id).json"))
+        // The size the preview reckons with is the size the deck takes on screen, at any key size.
+        for unit in [32.0, 54, 71.5, 96] {
+            let view = NSHostingView(rootView: DeckView(layout: layout, actions: [:], unit: unit)).fittingSize
+            let size = DeckMetrics(unit: unit).size(of: layout.placed)
+            #expect(abs(view.width - size.width) < 1 && abs(view.height - size.height) < 1, "\(id) at \(unit): \(view) on screen, \(size) reckoned")
+        }
+        // Big keys shrink on a laptop screen until the deck fits it; small ones stay as they are.
+        let laptop = CGSize(width: 1512, height: 944)
+        let unit = DeckMetrics.unit(96, for: layout.placed, on: laptop)
+        let size = DeckMetrics(unit: unit).size(of: layout.placed)
+        #expect(unit < 96 && size.width < laptop.width && size.height < laptop.height, "\(id): \(unit)")
+        #expect(DeckMetrics.unit(40, for: layout.placed, on: laptop) == 40)
+    }
+    #expect(DeckMetrics.unit(96, for: [], on: CGSize(width: 1512, height: 944)) == 96, "no keys to show: nothing to fit")
 }
 
 @Test func levelsHideMoreKeysBehindOneKey() throws {

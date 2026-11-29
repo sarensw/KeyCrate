@@ -105,6 +105,18 @@ struct DeckMetrics {
 
     func frame(_ key: PlacedKey) -> CGRect { frame(CGRect(x: key.x, y: key.y, width: key.w, height: key.h)) }
 
+    /// A deck's size around these keys, with its plate and the room for its shadow.
+    func size(of keys: [PlacedKey]) -> CGSize {
+        let box = (keys.map { frame($0) } + keys.compactMap { $0.extra.map { frame($0) } }).reduce(CGRect.null) { $0.union($1) }
+        return box.isNull ? .zero : CGSize(width: box.width + 2 * (pad + margin), height: box.height + 2 * (pad + margin))
+    }
+
+    /// The key size a deck gets on a screen: yours, or less when the deck would be bigger than the screen.
+    static func unit(_ size: CGFloat, for keys: [PlacedKey], on screen: CGSize) -> CGFloat {
+        let deck = DeckMetrics(unit: size).size(of: keys)
+        return size * min(1, screen.width * 0.95 / deck.width, screen.height * 0.9 / deck.height)
+    }
+
     /// Key units to points.
     func frame(_ r: CGRect) -> CGRect {
         CGRect(x: margin + pad + r.minX * pitch, y: margin + pad + r.minY * pitch, width: r.width * pitch - gap, height: r.height * pitch - gap)
@@ -141,7 +153,7 @@ struct DeckView: View {
     var body: some View {
         let m = DeckMetrics(unit: unit)
         let dark = appearance == .dark || (appearance == .system && scheme == .dark)
-        let shown = layout.placed.indices.filter { isShown(layout.placed[$0]) }
+        let shown = layout.placed.indices.filter { Self.isShown(layout.placed[$0], hidden: hidden, hideUnassigned: hideUnassigned, actions: actions) }
         let keys = shown.map { layout.placed[$0] }
         // Trimmed to the keys that show: hidden ones on the edge leave no empty space, so the deck stays centered.
         let placed = keys.map(m.frame) + keys.compactMap { $0.extra.map(m.frame) }
@@ -240,7 +252,7 @@ struct DeckView: View {
         CGSize(width: (target.x - key.x) * m.pitch, height: (target.y - key.y) * m.pitch)
     }
 
-    private func isShown(_ placed: PlacedKey) -> Bool {
+    static func isShown(_ placed: PlacedKey, hidden: Set<String>, hideUnassigned: Bool, actions: [Int: KeyAction]) -> Bool {
         if let label = placed.key.label?.lowercased(), hidden.contains(label) { return false }
         if hideUnassigned, placed.key.code.flatMap({ actions[$0] }) == nil { return false }
         return true

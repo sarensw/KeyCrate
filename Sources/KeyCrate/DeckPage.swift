@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 struct DeckPage: View {
     @Bindable var store: Store
     let id: String
-    let previewLook: (String?) -> Void       // a real 9 × 4 deck in this deck's look, on screen for a few seconds
+    let preview: (String?) -> Void           // a real 9 × 4 deck as this deck has it, on screen for a few seconds
     var hotkeyChanged: () -> Void = {}
     var open: (String?) -> Void = { _ in }   // show another deck's page; nil = General
     @State private var tab = Tab.launch
@@ -99,18 +99,18 @@ struct DeckPage: View {
                 }
             }
             Section {
-                Picker("Look", selection: deck.look.then { previewLook(id) }) {
+                Picker("Look", selection: deck.look.then { preview(id) }) {
                     Text("Like General (\(store.config.look.title))").tag(Look?.none)
                     ForEach(Look.allCases, id: \.self) { Text($0.title).tag(Look?.some($0)) }
                 }
                 GlassNote(look: deck.wrappedValue.look ?? store.config.look)
-                Picker("Appearance", selection: deck.appearance.then { previewLook(id) }) {
+                Picker("Appearance", selection: deck.appearance.then { preview(id) }) {
                     Text("Like General").tag(Appearance?.none)
                     Text("Dark").tag(Appearance?.some(.dark))
                     Text("Light").tag(Appearance?.some(.light))
                     Text("Like macOS").tag(Appearance?.some(.system))
                 }
-                LabeledContent("Preview") { Button("Show on Screen") { previewLook(id) } }
+                LabeledContent("Preview") { Button("Show on Screen") { preview(id) } }
                 Picker("Key labels", selection: deck.labels) {
                     Text("Automatic").tag(String?.none)
                     ForEach(Input.enabled(), id: \.id) { Text($0.name).tag(String?.some($0.id)) }
