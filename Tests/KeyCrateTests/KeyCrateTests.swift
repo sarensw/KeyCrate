@@ -168,6 +168,14 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(raycast.code == 49 && raycast.modifiers == UInt32(cmdKey))
 }
 
+@Test func whatWasOpenedLastComesToTheFront() {
+    let finder = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
+    #expect(Actions.app(for: finder.path) == finder, "an app is itself")
+    #expect(Actions.app(for: "/Applications")?.lastPathComponent == "Finder.app", "a folder is the Finder's")
+    #expect(Actions.app(for: "https://example.com")?.pathExtension == "app", "a web page is the browser's")
+    #expect(Actions.app(for: "raycast://confetti") == nil, "other links bring up what they need themselves")
+}
+
 @MainActor @Test func theSizePreviewsKeysAreAsBigAsTheRealDecks() throws {
     for id in ["macbook-pro-us", "macbook-pro-de", "dygma-raise"] {
         let layout = try Store.decode(Layout.self, from: resources.appending(path: "layouts/\(id).json"))

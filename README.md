@@ -2,7 +2,7 @@
 
 An early prototype for macOS. Licensed under the GPL-3.0 ([LICENSE](LICENSE)). Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-A keyboard-shaped "virtual Stream Deck". Press the hotkey and the keyboard you're typing on appears on screen. Press a key to run whatever action you assigned to it. The deck closes after each key. To press several in a row, such as volume up three times, hold Shift: the deck stays until you let go.
+A keyboard-shaped "virtual Stream Deck". Press the hotkey and the keyboard you're typing on appears on screen. Press a key to run whatever action you assigned to it. The deck closes after each key. To press several in a row, such as volume up three times, hold Shift: the deck stays until you let go. That also opens several apps in one go: they open in the background, and the last one comes to the front when you let go.
 
 ```sh
 ./build.sh run   # builds build/KeyCrate.app and (re)launches it (menu bar only, no Dock icon)
