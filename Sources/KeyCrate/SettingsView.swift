@@ -169,12 +169,7 @@ private struct GeneralPane: View {
                 LoginItemToggle()
             }
             Section {
-                Picker("Look", selection: $store.config.look) {
-                    Text("Keycap").tag(Look.keycap)
-                    Text("Tile").tag(Look.tile)
-                    Text("Glass").tag(Look.glass)
-                }
-                .pickerStyle(.segmented)
+                LookPicker(look: Binding { store.config.look } set: { if let look = $0 { store.config.look = look } }, appearance: store.config.appearance)
                 Picker("Appearance", selection: $store.config.appearance) {
                     Text("Dark").tag(Appearance.dark)
                     Text("Light").tag(Appearance.light)

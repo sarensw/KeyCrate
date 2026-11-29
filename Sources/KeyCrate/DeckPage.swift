@@ -98,10 +98,7 @@ struct DeckPage: View {
                 }
             }
             Section {
-                Picker("Look", selection: deck.look) {
-                    Text("Like General (\(store.config.look.title))").tag(Look?.none)
-                    ForEach(Look.allCases, id: \.self) { Text($0.title).tag(Look?.some($0)) }
-                }
+                LookPicker(look: deck.look, appearance: deck.wrappedValue.appearance ?? store.config.appearance, general: store.config.look)
                 Picker("Appearance", selection: deck.appearance) {
                     Text("Like General").tag(Appearance?.none)
                     Text("Dark").tag(Appearance?.some(.dark))

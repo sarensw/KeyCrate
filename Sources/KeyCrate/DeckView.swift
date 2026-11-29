@@ -251,14 +251,20 @@ private struct Plate: View {
 
     var body: some View {
         let shape = PathShape(path: path)
-        ZStack {
-            if look == .glass { // the desktop shows through, blurred
-                VisualEffect(material: dark ? .hudWindow : .popover).clipShape(shape, style: FillStyle(eoFill: true))
+        if look == .glass, #available(macOS 26, *) { // Liquid Glass: the desktop shows through, blurred. It brings its own edge and shadow.
+            Color.clear
+                .glassEffect(.regular, in: shape)
+                .environment(\.colorScheme, dark ? .dark : .light) // the deck's appearance, not the system's
+        } else {
+            ZStack {
+                if look == .glass {
+                    VisualEffect(dark: dark).clipShape(shape, style: FillStyle(eoFill: true))
+                }
+                shape.fill(fill, style: FillStyle(eoFill: true))
             }
-            shape.fill(fill, style: FillStyle(eoFill: true))
+            .overlay(shape.stroke(dark ? Color.white.opacity(0.2) : Color.black.opacity(0.16), lineWidth: 1))
+            .shadow(color: .black.opacity(dark ? 0.5 : 0.28), radius: unit * 0.35, y: unit * 0.18)
         }
-        .overlay(shape.stroke(dark ? Color.white.opacity(0.2) : Color.black.opacity(0.16), lineWidth: 1))
-        .shadow(color: .black.opacity(dark ? 0.5 : 0.28), radius: unit * 0.35, y: unit * 0.18)
     }
 
     private var fill: Color {
@@ -275,19 +281,21 @@ private struct PathShape: Shape {
     func path(in rect: CGRect) -> Path { path }
 }
 
-/// Blurs what's behind the window, for the Glass look.
+/// Blurs what's behind the window, for the Glass look before macOS 26.
 private struct VisualEffect: NSViewRepresentable {
-    var material: NSVisualEffectView.Material
+    let dark: Bool
 
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.blendingMode = .behindWindow
         view.state = .active
-        view.material = material
         return view
     }
 
-    func updateNSView(_ view: NSVisualEffectView, context: Context) { view.material = material }
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.material = dark ? .hudWindow : .popover
+        view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua) // the deck's own appearance, not the system's
+    }
 }
 
 struct KeyCap: View {

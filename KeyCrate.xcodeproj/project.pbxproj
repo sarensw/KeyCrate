@@ -17,6 +17,7 @@
 		5592BB796EA964047F3965D5 /* KeyboardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09269B82FE128CE4EB3D887F /* KeyboardsTests.swift */; };
 		717EF5A22D4D4F795FD723C4 /* KeyCrateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96F4E220E20244C22D674B35 /* KeyCrateTests.swift */; };
 		76DF64121825CE30E56E2622 /* DeckLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52A9FB3ABD83337A64EC62C /* DeckLabels.swift */; };
+		7A4CA98380B5C262B11C0769 /* LookPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2146D66FA4B6BDB3E8A3ABB /* LookPicker.swift */; };
 		7D2F6AC8FDC8C0A0ADF58F94 /* Keyboards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18FBFF9519B3EBA2B377F24E /* Keyboards.swift */; };
 		977C237A6792A863147695DD /* ExtensionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67836BDC15408E3B55EE3CF5 /* ExtensionsView.swift */; };
 		9805693D49212FD4BCE469F0 /* Deck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BAE077F2F66780B9D694F67 /* Deck.swift */; };
@@ -66,6 +67,7 @@
 		B84376E49E54DE793E391586 /* KeyCrateTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KeyCrateTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BDDE863AD8486BC55967DE22 /* KeyCrate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KeyCrate.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CFDAAB53E28E6CBF186A3FEA /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
+		D2146D66FA4B6BDB3E8A3ABB /* LookPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LookPicker.swift; sourceTree = "<group>"; };
 		E388F2250C4019BA81B7E597 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E52A9FB3ABD83337A64EC62C /* DeckLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckLabels.swift; sourceTree = "<group>"; };
 		E6E37E7BFF629FEB84B72DB2 /* KeyLabelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyLabelsTests.swift; sourceTree = "<group>"; };
@@ -154,6 +156,7 @@
 				3780081B409AE80A70DEC1CE /* KeyCrateApp.swift */,
 				3259EEF8599D5F498CA310EB /* KeyLabels.swift */,
 				568235389A983FE10CDA3A78 /* KLE.swift */,
+				D2146D66FA4B6BDB3E8A3ABB /* LookPicker.swift */,
 				261D120CB781122A117EFA59 /* Marketplace.swift */,
 				8683C7C95681D3E7E0AF73A3 /* Outline.swift */,
 				6A38185E65FE3B0D64753556 /* SettingsView.swift */,
@@ -309,6 +312,7 @@
 				A5218C8F82E07BD1B7D13FD6 /* KeyCrateApp.swift in Sources */,
 				C62E612F88AC33BA49869C14 /* KeyLabels.swift in Sources */,
 				7D2F6AC8FDC8C0A0ADF58F94 /* Keyboards.swift in Sources */,
+				7A4CA98380B5C262B11C0769 /* LookPicker.swift in Sources */,
 				38067FD08AE69D8C080260AB /* Marketplace.swift in Sources */,
 				E528BC01A4421C04020BEE38 /* Outline.swift in Sources */,
 				55859FBC2E46B2207E6990EF /* SettingsView.swift in Sources */,
