@@ -273,7 +273,7 @@ struct Config: Codable, Equatable {
     var keys: [String: KeyAction] = [:]  // by legend, lowercased
     var decks: [String: DeckSettings] = [:]  // by layout id
     var shows: [String: String] = [:]    // keyboard you type on → the deck it shows; missing = its own
-    var levels: [Level] = [.emoji]       // more keys behind one key; `keys` is the main level
+    var levels: [Level] = []             // more keys behind one key; `keys` is the main level
 
     func deck(_ id: String) -> DeckSettings { decks[id] ?? DeckSettings() }
 
@@ -343,12 +343,7 @@ extension Config {
         decks = try c.decodeIfPresent([String: DeckSettings].self, forKey: .decks) ?? [:]
         shows = try c.decodeIfPresent([String: String].self, forKey: .shows) ?? [:]
         screen = try c.decodeIfPresent(ScreenChoice.self, forKey: .screen) ?? defaults.screen
-        if let levels = try c.decodeIfPresent([Level].self, forKey: .levels) {
-            self.levels = levels
-        } else if self.keys["d"] == nil {
-            // A config from before levels gets the ready-made Emoji level, behind D when D is free.
-            self.keys["d"] = KeyAction(action: .level, target: Level.emoji.id)
-        }
+        levels = try c.decodeIfPresent([Level].self, forKey: .levels) ?? []
     }
 }
 
@@ -379,15 +374,6 @@ struct Level: Codable, Equatable, Identifiable {
         self.keys = Dictionary(keys.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
         fallThrough = try c.decodeIfPresent(Bool.self, forKey: .fallThrough)
     }
-
-    /// Ready-made: the 20 most used emojis on letter keys every keyboard has, and D to go back.
-    static let emoji: Level = {
-        let emojis = ["q": "😂", "w": "❤️", "e": "👍", "r": "🙏", "t": "😭", "y": "😊", "u": "😍", "i": "🎉", "o": "🔥", "p": "😅",
-                      "a": "🤔", "s": "👀", "f": "🥰", "g": "😉", "h": "🙌", "j": "💯", "k": "✅", "l": "👋", "z": "🤣", "x": "😎"]
-        var keys = emojis.mapValues { KeyAction(action: .text, target: $0) }
-        keys["d"] = KeyAction(action: .back)
-        return Level(id: "emoji", name: "Emoji", symbol: "😀", keys: keys)
-    }()
 }
 
 enum ScreenChoice: String, Codable, CaseIterable {

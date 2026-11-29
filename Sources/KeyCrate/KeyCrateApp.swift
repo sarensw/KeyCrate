@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reload()
         prepare(keyboard: store.config.keyboard) // warm up: the first ⌘Space shouldn't pay for SwiftUI's first layout
         log.info("launched")
-        if CommandLine.arguments.contains("--show") { // dev: open without the hotkey; `--level emoji` on a level
+        if CommandLine.arguments.contains("--show") { // dev: open without the hotkey; `--level level-2` on a level
             show(level: CommandLine.arguments.firstIndex(of: "--level").flatMap { CommandLine.arguments.dropFirst($0 + 1).first })
         }
         if CommandLine.arguments.contains("--settings") { openSettings() }

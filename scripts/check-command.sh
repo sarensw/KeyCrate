@@ -6,16 +6,16 @@ cd "$(dirname "$0")/.."
 B=build/KeyCrate.app/Contents/MacOS/KeyCrate
 H=$(mktemp -d)
 mkdir -p "$H/.config/keycrate"
-echo '{"keys": {}}' > "$H/.config/keycrate/config.json"
+echo '{"keys": {}, "levels": [{"id": "level-2", "name": "Two"}]}' > "$H/.config/keycrate/config.json"
 CFFIXED_USER_HOME=$H "$B" >/dev/null 2>&1 &
 APP=$!
-trap 'kill $APP; wait $APP 2>/dev/null; rm -rf "$H"' EXIT
+trap 'kill $APP; wait $APP 2>/dev/null || true; rm -rf "$H"' EXIT
 kc() { CFFIXED_USER_HOME=$H "$B" "$@"; }       # the command for the test home only, never your own KeyCrate
 until kc keys >/dev/null 2>&1; do :; done     # until it listens
 fail() { echo "FAIL: $1"; exit 1; }
 [ "$(kc set g open /System/Applications/Calculator.app)" = "G: open /System/Applications/Calculator.app" ] || fail "set"
 [ "$(kc set o system-stats/cpu --title CPU)" = "O: app.keycrate.system-stats/cpu (CPU usage, System Stats), titled CPU" ] || fail "extension"
-[ "$(kc set q text "🎉" --level emoji)" = "Q: text 🎉" ] || fail "level"
+[ "$(kc set q text "🎉" --level level-2)" = "Q: text 🎉" ] || fail "level"
 kc set z bogus 2>/dev/null && fail "an unknown action must fail"
 kc set o system-stats/cpu --colour red 2>/dev/null && fail "an unknown option must fail"
 [ "$(kc clear g)" = "G: free" ] || fail "clear"

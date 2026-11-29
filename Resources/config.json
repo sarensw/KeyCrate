@@ -18,6 +18,35 @@
     "t": { "action": "open", "target": "/System/Applications/Utilities/Terminal.app" },
     "x": { "action": "shell", "target": "pmset displaysleepnow", "title": "Display off" },
     "o": { "action": "extension", "target": "app.keycrate.system-stats/cpu" },
-    "l": { "action": "extension", "target": "app.keycrate.system-stats/memory" }
-  }
+    "l": { "action": "extension", "target": "app.keycrate.system-stats/memory" },
+    "d": { "action": "level", "target": "level-2" }
+  },
+  "levels": [
+    {
+      "id": "level-2", "name": "Emoji", "symbol": "😀",
+      "keys": {
+        "q": { "action": "text", "target": "😂" },
+        "w": { "action": "text", "target": "❤️" },
+        "e": { "action": "text", "target": "👍" },
+        "r": { "action": "text", "target": "🙏" },
+        "t": { "action": "text", "target": "😭" },
+        "y": { "action": "text", "target": "😊" },
+        "u": { "action": "text", "target": "😍" },
+        "i": { "action": "text", "target": "🎉" },
+        "o": { "action": "text", "target": "🔥" },
+        "p": { "action": "text", "target": "😅" },
+        "a": { "action": "text", "target": "🤔" },
+        "s": { "action": "text", "target": "👀" },
+        "f": { "action": "text", "target": "🥰" },
+        "g": { "action": "text", "target": "😉" },
+        "h": { "action": "text", "target": "🙌" },
+        "j": { "action": "text", "target": "💯" },
+        "k": { "action": "text", "target": "✅" },
+        "l": { "action": "text", "target": "👋" },
+        "z": { "action": "text", "target": "🤣" },
+        "x": { "action": "text", "target": "😎" },
+        "d": { "action": "back" }
+      }
+    }
+  ]
 }

@@ -81,12 +81,12 @@ Your decks are files in `~/.config/keycrate/layouts`, with each key's place and 
 
 More keys behind one key, like a Stream Deck folder or a Bazecor layer. A level key opens a level, and Back returns to the main level. A level can also have its own shortcut that opens the deck right on it, like `"hotkey": "ctrl+cmd+space"`.
 
-KeyCrate comes with an Emoji level: the 20 most used emojis on letter keys every keyboard has, with D to go back. On the main level, D opens it, unless D already does something.
+The config KeyCrate starts with has a second level, set up as emojis: the 20 most used ones on letter keys every keyboard has, with D to go back. On the main level, D opens it. It's a level like any other: rename it, change its keys, add more levels, or remove it.
 
 ```json
-"levels": [{"id": "emoji", "name": "Emoji", "symbol": "😀", "hotkey": "ctrl+cmd+space", "fallThrough": false,
+"levels": [{"id": "level-2", "name": "Emoji", "symbol": "😀", "hotkey": "ctrl+cmd+space", "fallThrough": false,
             "keys": {"q": {"action": "text", "target": "😂"}, "d": {"action": "back"}}}],
-"keys": {"d": {"action": "level", "target": "emoji"}}
+"keys": {"d": {"action": "level", "target": "level-2"}}
 ```
 
 - `text` types its text or emoji into the app in front. That needs Accessibility access, which macOS asks for once; until then, the text goes to the clipboard. Hold Shift to type several in a row.
@@ -101,7 +101,7 @@ KC=/Applications/KeyCrate.app/Contents/MacOS/KeyCrate
 $KC keys                                       # what each key of your deck does
 $KC set o system-stats/cpu --title CPU         # an extension action
 $KC set f open /System/Library/CoreServices/Finder.app
-$KC set q text 🎉 --level emoji
+$KC set q text 🎉 --level level-2
 $KC clear g
 $KC search lights && $KC install smart-lights  # installing waits for your OK in KeyCrate
 ```

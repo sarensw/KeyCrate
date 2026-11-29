@@ -19,7 +19,7 @@ If it isn't there, find the app with `mdfind "kMDItemCFBundleIdentifier == 'app.
 
 ## Steps
 
-1. `$KC keys` shows what each key of the deck does, or `free`. Keys are named by their legend, in the user's keyboard language. Add `--level emoji` for a level.
+1. `$KC keys` shows what each key of the deck does, or `free`. Keys are named by their legend, in the user's keyboard language. Add `--level level-2` for a level; a key that opens one shows its id (`D: level level-2`).
 2. For an extension, `$KC extensions` lists the installed ones with their actions and settings.
    - If it isn't installed, `$KC search <words>`, then `$KC install <id>`.
    - Installing waits until the user clicks Install in KeyCrate, so tell them a dialog is waiting.
@@ -32,8 +32,8 @@ If it isn't there, find the app with `mdfind "kMDItemCFBundleIdentifier == 'app.
 | `volumeUp`, `volumeDown`, `mute` | none | `$KC set u volumeUp` |
 | `input` | an input source id, or nothing for the next one | `$KC set s input` |
 | `shell` | a zsh command | `$KC set k shell 'shortcuts run "Focus"'` |
-| `text` | text or an emoji to type | `$KC set q text 🎉 --level emoji` |
-| `level`, `back` | a level id, or none | `$KC set d level emoji` |
+| `text` | text or an emoji to type | `$KC set q text 🎉 --level level-2` |
+| `level`, `back` | a level id, or none | `$KC set d level level-2` |
 | `<extension>/<action>` | its settings as options | `$KC set h smart-lights/toggle --room "Living room"` |
 
 Options:
