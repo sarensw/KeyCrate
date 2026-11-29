@@ -38,7 +38,7 @@ The plate under the keys follows their shape: split halves stay split, empty cor
 
 In `config.json`:
 
-- `"look"`: `"tile"` (default; like a Stream Deck), `"keycap"` (like Mac keys) or `"glass"`.
+- `"look"`: `"tile"` (default; like a Stream Deck), `"keycap"` (like Mac keys) or `"glass"` (Liquid Glass on macOS 26 and later, a blur before). While Reduce transparency is on (System Settings → Accessibility → Display), macOS draws Glass solid.
 - `"appearance"`: `"system"` (default), `"dark"` or `"light"`.
 - `"decks"`: per keyboard, a different `look` or `appearance`, and `hidden` keys taken off the deck, for example `{"dygma-raise": {"appearance": "light", "hidden": ["fn", "☰"]}}`.
 
@@ -47,6 +47,8 @@ In Settings, each deck's page has three tabs:
 - **Keys:** the deck as wide as the page. Click a key to give it an action and a look, in the editor below the deck. ⌘-click several keys to give them one look or color together.
 - **Layout:** hide keys you don't use, or, on your own decks, move, resize, add and remove keys.
 - **General:** the deck's look, appearance, key labels, and where on the screen it shows up.
+
+When you change a look or appearance, a real deck shows it at the bottom of the screen for a few seconds, as 9 × 4 of your own keys. Show on Screen shows it again.
 
 Per key, next to its action:
 

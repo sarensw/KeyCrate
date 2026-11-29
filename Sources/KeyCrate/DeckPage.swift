@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct DeckPage: View {
     @Bindable var store: Store
     let id: String
+    let previewLook: (String?) -> Void       // a real 9 × 4 deck in this deck's look, on screen for a few seconds
     var hotkeyChanged: () -> Void = {}
     var open: (String?) -> Void = { _ in }   // show another deck's page; nil = General
     @State private var tab = Tab.launch
@@ -98,16 +99,18 @@ struct DeckPage: View {
                 }
             }
             Section {
-                Picker("Look", selection: deck.look) {
+                Picker("Look", selection: deck.look.then { previewLook(id) }) {
                     Text("Like General (\(store.config.look.title))").tag(Look?.none)
                     ForEach(Look.allCases, id: \.self) { Text($0.title).tag(Look?.some($0)) }
                 }
-                Picker("Appearance", selection: deck.appearance) {
+                GlassNote(look: deck.wrappedValue.look ?? store.config.look)
+                Picker("Appearance", selection: deck.appearance.then { previewLook(id) }) {
                     Text("Like General").tag(Appearance?.none)
                     Text("Dark").tag(Appearance?.some(.dark))
                     Text("Light").tag(Appearance?.some(.light))
                     Text("Like macOS").tag(Appearance?.some(.system))
                 }
+                LabeledContent("Preview") { Button("Show on Screen") { previewLook(id) } }
                 Picker("Key labels", selection: deck.labels) {
                     Text("Automatic").tag(String?.none)
                     ForEach(Input.enabled(), id: \.id) { Text($0.name).tag(String?.some($0.id)) }
@@ -721,6 +724,27 @@ private struct ColorRow: View {
         } set: { color in
             guard let c = NSColor(color).usingColorSpace(.sRGB) else { return }
             hex = String(format: "#%02X%02X%02X", Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
+        }
+    }
+}
+
+extension Binding {
+    /// The same value; every change made through it also does `action`.
+    func then(_ action: @escaping () -> Void) -> Binding {
+        Binding { wrappedValue } set: { wrappedValue = $0; action() }
+    }
+}
+
+/// Why Glass is solid on this Mac, when it is.
+struct GlassNote: View {
+    let look: Look
+    @Environment(\.accessibilityReduceTransparency) private var solid
+
+    var body: some View {
+        if look == .glass, solid {
+            Text("macOS draws Glass solid while Reduce transparency is on, in System Settings → Accessibility → Display.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
     }
 }
