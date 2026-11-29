@@ -222,11 +222,6 @@ struct DeckView: View {
                     .offset(drag?.index == shown[i] && !lifted ? offset(to: target(shown[i], m), from: keys[i], m) : .zero)
                     .zIndex(drag?.index == shown[i] ? 1 : 0)
                     .onTapGesture { onTap?(shown[i]) }
-                    .dropDestination(for: String.self) { items, _ in
-                        guard let item = items.first, let onDrop else { return false }
-                        onDrop(shown[i], .zero, item)
-                        return true
-                    }
                     .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("deck"))
                         .onChanged {
                             drag = (shown[i], $0.translation)
@@ -252,12 +247,14 @@ struct DeckView: View {
         .coordinateSpace(.named("deck"))
         .padding(room ? m.pitch : 0)
         .contentShape(Rectangle())
-        .dropDestination(for: String.self) { items, location in // between keys: where a new key goes, centered on the drop
+        .dropDestination(for: String.self) { items, location in // for the whole deck: a drop area on each key got no drops (macOS 27)
             guard let item = items.first, let onDrop else { return false }
             let step = snap > 0 ? snap : 0.01
             let edge = room ? m.pitch : 0
+            // Between keys: where a new key goes, centered on the drop.
             func unit(_ points: CGFloat, _ shift: CGFloat) -> Double { (((points - edge + shift - m.margin - m.pad) / m.pitch - 0.5) / step).rounded() * step }
-            onDrop(nil, CGPoint(x: unit(location.x, shift.x), y: unit(location.y, shift.y)), item)
+            onDrop(hit(CGPoint(x: location.x - edge, y: location.y - edge)).map { shown[$0] },
+                   CGPoint(x: unit(location.x, shift.x), y: unit(location.y, shift.y)), item)
             return true
         }
     }
