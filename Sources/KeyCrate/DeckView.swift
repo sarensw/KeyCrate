@@ -46,6 +46,7 @@ struct PanelView: View {
                         .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
                 }
                 .buttonStyle(.plain)
+                .focusable(false) // no focus ring: the deck's keys go to its actions
                 .padding(.top, m.margin - deck.unit * 0.25)
                 .padding(.trailing, m.margin - deck.unit * 0.25)
                 .help("Settings (⌘,)")
@@ -269,9 +270,13 @@ private struct Plate: View {
     var body: some View {
         let shape = PathShape(path: path)
         if look == .glass, #available(macOS 26, *) { // Liquid Glass: the desktop shows through, blurred. It brings its own edge and shadow.
-            Color.clear
-                .glassEffect(.regular, in: shape)
-                .environment(\.colorScheme, dark ? .dark : .light) // the deck's appearance, not the system's
+            ZStack {
+                Color.clear.glassEffect(.regular, in: shape)
+                // Plain dark glass is grey over white windows. A fill, not a glass tint: macOS drops the tint in a window
+                // that isn't key, like Settings' preview, which has to show what the real deck shows.
+                if dark { shape.fill(Color.black.opacity(0.4), style: FillStyle(eoFill: true)) }
+            }
+            .environment(\.colorScheme, dark ? .dark : .light) // the deck's appearance, not the system's
         } else {
             ZStack {
                 if look == .glass {
@@ -330,7 +335,6 @@ struct KeyCap: View {
     var solo = false               // a volume key on its own holds the whole slider
     var outline: Path? = nil       // an L-shaped key's face (the ISO Enter), reaching past its frame
     var level: Level? = nil        // what a level key opens: its symbol and name
-    @Environment(\.accessibilityReduceTransparency) private var solid
 
     private var radius: CGFloat { unit * 0.13 }
     private var small: Bool { size.height < unit * 0.7 } // the MacBook's ↑ and ↓: the letter only
@@ -339,7 +343,7 @@ struct KeyCap: View {
         let shape = RoundedRectangle(cornerRadius: unit * 0.16, style: .continuous)
         let faceShape = outline.map { AnyShape(PathShape(path: $0)) } ?? AnyShape(shape)
         let picture = small ? Picture.none : picture
-        let style = KeyStyle(action: action, look: look, dark: dark, plain: picture.fillsKey, solid: solid)
+        let style = KeyStyle(action: action, look: look, dark: dark, plain: picture.fillsKey)
         ZStack(alignment: .topLeading) {
             if style.highlight {
                 Rectangle().fill(Color.white.opacity(0.16)).frame(height: 1).frame(maxHeight: .infinity, alignment: .top)
@@ -572,8 +576,7 @@ struct KeyStyle {
     var shadow = 0.0
 
     /// `plain`: the key shows an app icon or a picture, on a neutral face.
-    /// `solid`: Reduce transparency is on, so macOS draws Glass as a solid plate.
-    init(action: KeyAction?, look: Look, dark: Bool, plain: Bool, solid: Bool) {
+    init(action: KeyAction?, look: Look, dark: Bool, plain: Bool) {
         let hex = action.map { $0.color ?? Self.defaultColor($0) }
         let color = hex.flatMap(Color.init(hex:)) ?? .gray
         let lightColor = hex.map(Self.isLight) ?? false
@@ -607,12 +610,12 @@ struct KeyStyle {
             meter = Color.accentColor.opacity(0.22)
             shadow = action == nil ? 0 : (dark ? 0.5 : 0.2)
         case .glass:
-            if solid, !dark { // white keys don't show on a white plate
+            if dark {
+                fill = Color.white.opacity(action == nil ? 0.06 : 0.17)
+                border = Color.white.opacity(action == nil ? 0.14 : 0.42)
+            } else { // white keys don't show over white windows, or on the solid plate Reduce transparency makes
                 fill = Color.black.opacity(action == nil ? 0.04 : 0.08)
                 border = Color.black.opacity(action == nil ? 0.1 : 0.2)
-            } else {
-                fill = action == nil ? Color.white.opacity(dark ? 0.06 : 0.24) : Color.white.opacity(dark ? 0.17 : 0.52)
-                border = action == nil ? Color.white.opacity(dark ? 0.14 : 0.5) : Color.white.opacity(dark ? 0.42 : 0.85)
             }
             letter = dark ? Color.white.opacity(action == nil ? 0.55 : 0.82) : Color.black.opacity(action == nil ? 0.5 : 0.62)
             glyph = dark ? Self.lighter(hex) : (lightColor ? Color(hex: "#1D1D1F")! : color)
@@ -636,10 +639,11 @@ struct KeyStyle {
         }
     }
 
-    /// The color, halfway to white: a glyph on dark glass.
+    /// The color as a pastel: a glyph on dark glass. Greys go nearly white.
     static func lighter(_ hex: String?) -> Color {
         guard let (r, g, b) = hex.flatMap(Color.rgb) else { return .white }
-        return Color(red: r + (1 - r) * 0.45, green: g + (1 - g) * 0.45, blue: b + (1 - b) * 0.45)
+        let c = NSColor(srgbRed: r, green: g, blue: b, alpha: 1)
+        return c.saturationComponent < 0.15 ? Color(white: 0.9) : Color(hue: c.hueComponent, saturation: min(c.saturationComponent, 0.45), brightness: 1)
     }
 
     /// Light enough for dark text, like white or yellow keys.

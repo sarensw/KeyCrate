@@ -1,7 +1,9 @@
+import class AppKit.NSColor
 import Carbon.HIToolbox
 import CryptoKit
 import Foundation
 import class SwiftUI.NSHostingView
+import struct SwiftUI.Color
 import Testing
 @testable import KeyCrate
 
@@ -166,6 +168,19 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(HotkeyRecorder.display("cmd+space") == "⌘ Space" && HotkeyRecorder.display("ctrl+opt+k") == "⌃⌥ K")
     let raycast = try #require(HotkeyConflicts.parse("Command-49"))
     #expect(raycast.code == 49 && raycast.modifiers == UInt32(cmdKey))
+}
+
+@Test func glyphsOnDarkGlassArePastels() throws {
+    func hsb(_ color: Color) throws -> (h: CGFloat, s: CGFloat, b: CGFloat) {
+        let c = try #require(NSColor(color).usingColorSpace(.sRGB))
+        return (c.hueComponent, c.saturationComponent, c.brightnessComponent)
+    }
+    for (hex, hue) in [("#1E7F3B", 0.383), ("#B44D00", 0.071), ("#7B3FC4", 0.742), ("#005BB5", 0.583)] {
+        let pastel = try hsb(KeyStyle.lighter(hex))
+        #expect(abs(pastel.h - hue) < 0.02 && pastel.s <= 0.46 && pastel.b > 0.98, "\(hex): \(pastel)")
+    }
+    let grey = try hsb(KeyStyle.lighter("#3A3A3C"))
+    #expect(grey.s < 0.02 && grey.b > 0.85, "greys go nearly white: \(grey)")
 }
 
 @Test func whatWasOpenedLastComesToTheFront() {
