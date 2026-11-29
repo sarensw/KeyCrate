@@ -8,8 +8,9 @@ private let log = tb.Logger(subsystem: "app.KeyCrate", category: "command")
 /// writer and installing an extension always waits for your OK in KeyCrate.
 enum Command {
     static let names: Set<String> = ["keys", "set", "clear", "decks", "import", "show", "extensions", "search", "install", "help"]
-    private static let request = Notification.Name("app.KeyCrate.command")
-    private static let reply = Notification.Name("app.KeyCrate.reply")
+    private static let app = Bundle.main.bundleIdentifier ?? "app.KeyCrate" // a Debug build has its own
+    private static let request = Notification.Name(app + ".command")
+    private static let reply = Notification.Name(app + ".reply")
 
     static let usage = """
         keycrate keys [--level <id>]           what each key of your deck does
@@ -33,7 +34,7 @@ enum Command {
             print(usage)
             return 0
         }
-        guard NSRunningApplication.runningApplications(withBundleIdentifier: "app.KeyCrate").contains(where: { $0.processIdentifier != getpid() }) else {
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: app).contains(where: { $0.processIdentifier != getpid() }) else {
             FileHandle.standardError.write(Data("KeyCrate isn't running. Open it first: open -a KeyCrate\n".utf8))
             return 1
         }

@@ -15,6 +15,7 @@
 		54887B7B52DE6A95BD5663EF /* DeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 904BF6585FCBDF8797BD455E /* DeckView.swift */; };
 		55859FBC2E46B2207E6990EF /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A38185E65FE3B0D64753556 /* SettingsView.swift */; };
 		5592BB796EA964047F3965D5 /* KeyboardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09269B82FE128CE4EB3D887F /* KeyboardsTests.swift */; };
+		5F18356746C08295D3B16408 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B23B8C34853248646FCB9D88 /* InfoPlist.strings */; };
 		717EF5A22D4D4F795FD723C4 /* KeyCrateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96F4E220E20244C22D674B35 /* KeyCrateTests.swift */; };
 		76DF64121825CE30E56E2622 /* DeckLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52A9FB3ABD83337A64EC62C /* DeckLabels.swift */; };
 		7D2F6AC8FDC8C0A0ADF58F94 /* Keyboards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18FBFF9519B3EBA2B377F24E /* Keyboards.swift */; };
@@ -55,14 +56,17 @@
 		3BAE077F2F66780B9D694F67 /* Deck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Deck.swift; sourceTree = "<group>"; };
 		531728E4B16ECA2C7551540B /* DeckPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckPage.swift; sourceTree = "<group>"; };
 		568235389A983FE10CDA3A78 /* KLE.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KLE.swift; sourceTree = "<group>"; };
+		62A8ACF1CB15F0DD6EDF3596 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		677AE7CA8F16F609306D98C1 /* ExtensionHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionHost.swift; sourceTree = "<group>"; };
 		67836BDC15408E3B55EE3CF5 /* ExtensionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionsView.swift; sourceTree = "<group>"; };
 		6A38185E65FE3B0D64753556 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		8683C7C95681D3E7E0AF73A3 /* Outline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outline.swift; sourceTree = "<group>"; };
 		904BF6585FCBDF8797BD455E /* DeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckView.swift; sourceTree = "<group>"; };
 		96F4E220E20244C22D674B35 /* KeyCrateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyCrateTests.swift; sourceTree = "<group>"; };
+		9BC54A8F2B38D222C9500795 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		9C992CAEB4946948DFF274D3 /* skill */ = {isa = PBXFileReference; lastKnownFileType = folder; name = skill; path = Resources/skill; sourceTree = SOURCE_ROOT; };
 		9D082D8528CFC7861F74A1D6 /* Command.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Command.swift; sourceTree = "<group>"; };
+		AEB7F388BACDFD778C47BF3A /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		B84376E49E54DE793E391586 /* KeyCrateTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KeyCrateTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BDDE863AD8486BC55967DE22 /* KeyCrate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KeyCrate.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CFDAAB53E28E6CBF186A3FEA /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
@@ -91,6 +95,7 @@
 				050AF50BC3E7CF348DE0277B /* config.json */,
 				12A144A3ED5D831DFEF0C561 /* layouts */,
 				9C992CAEB4946948DFF274D3 /* skill */,
+				814A6F36C7E3124172930566 /* Debug */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -113,6 +118,23 @@
 			path = Sources;
 			sourceTree = "<group>";
 		};
+		6953E2AB126AB2FD80F6CBB7 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				62A8ACF1CB15F0DD6EDF3596 /* Debug.xcconfig */,
+				AEB7F388BACDFD778C47BF3A /* Release.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		814A6F36C7E3124172930566 /* Debug */ = {
+			isa = PBXGroup;
+			children = (
+				B23B8C34853248646FCB9D88 /* InfoPlist.strings */,
+			);
+			path = Debug;
+			sourceTree = "<group>";
+		};
 		830915A3F066D85D487297BD /* Tests */ = {
 			isa = PBXGroup;
 			children = (
@@ -133,6 +155,7 @@
 		D1E58D0C29F1231DDAFE005D = {
 			isa = PBXGroup;
 			children = (
+				6953E2AB126AB2FD80F6CBB7 /* Config */,
 				44D6C73A6683902EB8C27294 /* Resources */,
 				5E41C739000ACF3DF51CE2B7 /* Sources */,
 				830915A3F066D85D487297BD /* Tests */,
@@ -214,11 +237,9 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					9AB90A65BCF9B325C6B53AAB = {
-						DevelopmentTeam = "";
 						ProvisioningStyle = Manual;
 					};
 					BF862C926211310558B080E8 = {
-						DevelopmentTeam = "";
 						ProvisioningStyle = Manual;
 					};
 				};
@@ -253,6 +274,7 @@
 			files = (
 				FFE52554FC165F270082D5E8 /* AppIcon.icon in Resources */,
 				28D23B0E55FBF27490B99A0D /* Assets.xcassets in Resources */,
+				5F18356746C08295D3B16408 /* InfoPlist.strings in Resources */,
 				CEAB087F0A63A07AF5897561 /* config.json in Resources */,
 				2C03DB4911068130F0D3D6C7 /* layouts in Resources */,
 				203D7491DAD4F9929E1EA66A /* skill in Resources */,
@@ -326,9 +348,21 @@
 		};
 /* End PBXTargetDependency section */
 
+/* Begin PBXVariantGroup section */
+		B23B8C34853248646FCB9D88 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				9BC54A8F2B38D222C9500795 /* en */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
 /* Begin XCBuildConfiguration section */
 		64A185FAC2FDD324DC0FDBBD /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 62A8ACF1CB15F0DD6EDF3596 /* Debug.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -360,12 +394,9 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -398,6 +429,7 @@
 		};
 		691EA46494E0B184BFB04657 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = AEB7F388BACDFD778C47BF3A /* Release.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -429,12 +461,9 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -486,7 +515,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.KeyCrate;
+				PRODUCT_BUNDLE_IDENTIFIER = "app.KeyCrate$(BUNDLE_ID_SUFFIX)";
 				SDKROOT = macosx;
 			};
 			name = Release;
@@ -519,7 +548,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.KeyCrate;
+				PRODUCT_BUNDLE_IDENTIFIER = "app.KeyCrate$(BUNDLE_ID_SUFFIX)";
 				SDKROOT = macosx;
 			};
 			name = Debug;

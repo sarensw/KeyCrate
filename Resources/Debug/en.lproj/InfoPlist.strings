@@ -1,0 +1,3 @@
+/* The name macOS shows for a Debug build, in the list of apps with Accessibility access for example. While the file
+   is KeyCrate.app, it takes the name from here only. Release builds leave this file out (Config/Release.xcconfig). */
+CFBundleDisplayName = "KeyCrate Debug";
