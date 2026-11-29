@@ -15,7 +15,7 @@ No permissions are needed. The hotkey uses Carbon `RegisterEventHotKey`, volume 
 
 - Click a key on the preview to give it an action.
 - **Your keyboards:** switch on the keyboards you own. The deck shows the one you're typing on, told apart by ANSI / ISO / JIS. If that's ambiguous, it shows the default keyboard.
-- **Key size:** while you drag the slider, the real deck is shown at that size. It always shrinks to fit the screen.
+- **Key size:** while you drag the slider, a real 9 × 4 deck shows your keys at that size. A deck always shrinks to fit the screen, and so do the keys in this preview.
 - **Show only assigned keys:** drops the empty keys. The plate closes up around the rest, so the deck takes the shape of what you use.
 - **Silent mode:** for keys you know by heart. The hotkey shows one empty key in the middle of the screen instead of the keyboard. The key you press appears there for half a second while its action runs, and your typing is back in your app at once. Hold Shift to keep it open for more presses. If something goes wrong, such as a config error, the full keyboard shows instead, with the message.
 
@@ -48,7 +48,7 @@ In Settings, each deck's page has three tabs:
 - **Layout:** hide keys you don't use, or, on your own decks, move, resize, add and remove keys.
 - **General:** the deck's look, appearance, key labels, and where on the screen it shows up.
 
-When you change a look or appearance, a real deck shows it at the bottom of the screen for a few seconds, as 9 × 4 of your own keys. Show on Screen shows it again.
+When you change a look, appearance or the key size, a real deck shows it at the bottom of the screen for a few seconds, as 9 × 4 of your own keys. Show on Screen shows it again.
 
 Per key, next to its action:
 

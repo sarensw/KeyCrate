@@ -7,8 +7,7 @@ import UniformTypeIdentifiers
 /// Every change saves immediately.
 struct SettingsView: View {
     @Bindable var store: Store
-    let preview: (String?) -> Void   // show the real deck at a keyboard's size; nil hides it
-    let previewLook: (String?) -> Void   // show a real 9 × 4 deck in a deck's look, or General's (nil), for a few seconds
+    let preview: (String?) -> Void   // show a real 9 × 4 deck as a deck has it, or as General has it (nil), for a few seconds
     let hotkeyChanged: () -> Void
     @State private var page: Page? = Page.launch
     @State private var newDeck = false
@@ -55,9 +54,9 @@ struct SettingsView: View {
                 .navigationSplitViewColumnWidth(min: 180, ideal: 210)
             } detail: {
                 switch page ?? .general {
-                case .general: GeneralPane(store: store, preview: preview, previewLook: previewLook, hotkeyChanged: hotkeyChanged)
+                case .general: GeneralPane(store: store, preview: preview, hotkeyChanged: hotkeyChanged)
                 case .keyboards: KeyboardsPane(store: store)
-                case .deck(let id): DeckPage(store: store, id: id, previewLook: previewLook, hotkeyChanged: hotkeyChanged) { page = $0.map(Page.deck) ?? .general }
+                case .deck(let id): DeckPage(store: store, id: id, preview: preview, hotkeyChanged: hotkeyChanged) { page = $0.map(Page.deck) ?? .general }
                 case .installed: InstalledPane(store: store)
                 case .browse: BrowsePane(store: store)
                 }
@@ -148,9 +147,7 @@ extension Store {
 private struct GeneralPane: View {
     @Bindable var store: Store
     let preview: (String?) -> Void
-    let previewLook: (String?) -> Void
     let hotkeyChanged: () -> Void
-    @State private var sizing = false
     @State private var skillAdded = FileManager.default.fileExists(atPath: FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/skills/keycrate/SKILL.md").path)
 
     var body: some View {
@@ -171,23 +168,22 @@ private struct GeneralPane: View {
                 LoginItemToggle()
             }
             Section {
-                Picker("Look", selection: $store.config.look.then { previewLook(nil) }) {
+                Picker("Look", selection: $store.config.look.then { preview(nil) }) {
                     ForEach(Look.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 GlassNote(look: store.config.look)
-                Picker("Appearance", selection: $store.config.appearance.then { previewLook(nil) }) {
+                Picker("Appearance", selection: $store.config.appearance.then { preview(nil) }) {
                     Text("Dark").tag(Appearance.dark)
                     Text("Light").tag(Appearance.light)
                     Text("Like macOS").tag(Appearance.system)
                 }
                 .pickerStyle(.segmented)
-                LabeledContent("Preview") { Button("Show on Screen") { previewLook(nil) } }
-                Slider(value: $store.config.size, in: 32...96, step: 2) {
+                LabeledContent("Preview") { Button("Show on Screen") { preview(nil) } }
+                Slider(value: $store.config.size.then { preview(nil) }, in: 32...96, step: 2) {
                     Text("Key size")
-                } onEditingChanged: { dragging in
-                    sizing = dragging
-                    preview(dragging ? store.config.deckShown(on: store.config.keyboard) : nil)
+                } onEditingChanged: { _ in
+                    preview(nil)
                 }
             } header: {
                 Text("Look")
@@ -221,7 +217,6 @@ private struct GeneralPane: View {
             }
         }
         .formStyle(.grouped)
-        .onChange(of: store.config.size) { if sizing { preview(store.config.deckShown(on: store.config.keyboard)) } }
     }
 
     /// Copies the bundled skill to ~/.claude/skills/keycrate, where Claude Code finds it.
