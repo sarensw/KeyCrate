@@ -93,6 +93,7 @@ The config KeyCrate starts with has a second level, set up as emojis: the 20 mos
 
 - `text` types its text or emoji into the app in front. That needs Accessibility access, which macOS asks for once; until then, the text goes to the clipboard. Hold Shift to type several in a row.
 - `"fallThrough": true` lets keys without an action on the level do what they do on the main level.
+- `nextLevel` and `previousLevel` go through Main and every level in order, and round again. Put them on Main: they work on every level, unless a level uses that key for something else.
 
 ## The command line and AI assistants
 

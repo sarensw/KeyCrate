@@ -34,6 +34,7 @@ If it isn't there, find the app with `mdfind "kMDItemCFBundleIdentifier == 'app.
 | `shell` | a zsh command | `$KC set k shell 'shortcuts run "Focus"'` |
 | `text` | text or an emoji to type | `$KC set q text 🎉 --level level-2` |
 | `level`, `back` | a level id, or none | `$KC set d level level-2` |
+| `nextLevel`, `previousLevel` | none; on Main they work on every level | `$KC set n nextLevel` |
 | `<extension>/<action>` | its settings as options | `$KC set h smart-lights/toggle --room "Living room"` |
 
 Options:

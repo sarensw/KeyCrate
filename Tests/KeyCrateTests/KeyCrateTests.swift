@@ -179,6 +179,17 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_C] == nil, "C opens Calendar on main, nothing on the second level")
     config.levels[0].fallThrough = true
     #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_C]?.action == .open)
+    // Next and Previous go through Main and every level, and round again.
+    config.levels[0].fallThrough = nil
+    config.levels.append(Level(id: "level-3", name: "Three"))
+    #expect([nil, "level-2", "level-3"].map { config.level(1, from: $0)?.id } == ["level-2", "level-3", nil])
+    #expect([nil, "level-2", "level-3"].map { config.level(-1, from: $0)?.id } == ["level-3", nil, "level-2"])
+    #expect(Config().level(1, from: nil) == nil && Config().level(-1, from: nil) == nil, "only Main: stays there")
+    // On Main, they work on every level, unless the level uses the key itself.
+    config.keys["v"] = KeyAction(action: .nextLevel)
+    config.keys["q"] = KeyAction(action: .previousLevel)
+    #expect(config.actions(in: layout, level: "level-3") == [kVK_ANSI_V: KeyAction(action: .nextLevel), kVK_ANSI_Q: KeyAction(action: .previousLevel)])
+    #expect(config.actions(in: layout, level: "level-2")[kVK_ANSI_Q] == KeyAction(action: .text, target: "😂"))
     // Nothing adds levels to a config that has none.
     let bare = try JSONDecoder().decode(Config.self, from: Data(#"{"keys": {"c": {"action": "mute"}}}"#.utf8))
     #expect(bare.levels.isEmpty && bare.keys["d"] == nil)

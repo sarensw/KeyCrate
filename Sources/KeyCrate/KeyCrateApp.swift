@@ -296,6 +296,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return open(level: level)
         case .back:
             return open(level: nil)
+        case .nextLevel, .previousLevel:
+            return open(level: store.config.level(action.action == .nextLevel ? 1 : -1, from: deck.level?.id))
         default:
             break
         }
