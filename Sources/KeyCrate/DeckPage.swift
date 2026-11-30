@@ -241,8 +241,9 @@ struct DeckPage: View {
 
     private var paletteItems: [(id: String, title: String, symbol: String)] {
         let symbols: [KeyAction.Kind: String] = [.open: "arrow.up.forward.app", .volumeUp: "speaker.wave.3.fill", .volumeDown: "speaker.wave.1.fill",
-                                                 .mute: "speaker.slash.fill", .input: "globe", .shell: "terminal", .text: "face.smiling"]
-        let kinds: [KeyAction.Kind] = [.open, .volumeUp, .volumeDown, .mute, .input, .shell, .text]
+                                                 .mute: "speaker.slash.fill", .input: "globe", .shell: "terminal", .text: "face.smiling",
+                                                 .goToFolder: KeyCap.goToFolderSymbol]
+        let kinds: [KeyAction.Kind] = [.open, .goToFolder, .volumeUp, .volumeDown, .mute, .input, .shell, .text]
         return kinds.map { ($0.rawValue, $0.title, symbols[$0] ?? "square") }
             + store.config.levels.map { ("level:\($0.id)", "Open \($0.name)", "square.stack.3d.up") }
             + (levelID == nil ? [] : [("back", "Back", "arrow.left")])
@@ -571,6 +572,9 @@ private struct KeyEditor: View {
                                 Button("Choose…", action: choose)
                             }
                         }
+                    case .goToFolder:
+                        Text("KeyCrate brings Finder to the front and opens its Go to Folder. macOS asks once for Accessibility access.")
+                            .font(.caption).foregroundStyle(.secondary)
                     case .input:
                         Picker("Layout", selection: text(\.target)) {
                             Text("Next layout").tag("")
@@ -800,6 +804,7 @@ extension KeyAction.Kind {
     var title: String {
         switch self {
         case .open: "Open app, file or URL"
+        case .goToFolder: "Go to Folder in Finder"
         case .volumeUp: "Volume up"
         case .volumeDown: "Volume down"
         case .mute: "Mute"

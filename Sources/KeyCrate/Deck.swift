@@ -195,7 +195,9 @@ enum KeyIcon: String, Codable, CaseIterable {
 
 struct KeyAction: Codable, Equatable {
     enum Kind: String, Codable, CaseIterable {
-        case open, volumeUp, volumeDown, mute, input, shell, ext = "extension"
+        case open
+        case goToFolder // Finder's Go to Folder
+        case volumeUp, volumeDown, mute, input, shell, ext = "extension"
         case level   // target: the level's id; the deck shows that level's keys
         case back    // back to the main level
         case nextLevel, previousLevel // through Main and every level, and round again

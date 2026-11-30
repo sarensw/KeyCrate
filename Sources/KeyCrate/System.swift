@@ -13,6 +13,7 @@ enum Actions {
         log.info("run action=\(action.action.rawValue, privacy: .public)")
         switch action.action {
         case .open: open(action.target, inBackground: inBackground)
+        case .goToFolder: GoToFolder.open()
         case .volumeUp: Volume.step(+1)
         case .volumeDown: Volume.step(-1)
         case .mute: Volume.muted.toggle()
@@ -243,6 +244,42 @@ enum Typist {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
     }
+}
+
+/// Finder's Go to Folder, through its menu item: a simulated ⇧⌘G would depend on the keyboard layout.
+/// It needs the same Accessibility access as `Typist`.
+enum GoToFolder {
+    static func open() {
+        guard Typist.trusted else {
+            Typist.askForAccess()
+            return log.info("go to folder accessibility=false")
+        }
+        guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.processIdentifier else {
+            return log.error("go to folder failed: Finder isn't running")
+        }
+        DispatchQueue.global(qos: .userInteractive).async { // a Finder that hangs lets every call below wait for seconds
+            let finder = AXUIElementCreateApplication(pid)
+            // NSWorkspace would also open a window when Finder has none.
+            AXUIElementSetAttributeValue(finder, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+            let bar: AXUIElement? = attribute(kAXMenuBarAttribute, of: finder)
+            // Its name is translated and its identifier is a number; ⇧⌘G is the same everywhere.
+            let item = bar.map(children)?.lazy.flatMap(children).flatMap(children).first {
+                attribute(kAXMenuItemCmdCharAttribute, of: $0) == "G"
+                    && attribute(kAXMenuItemCmdModifiersAttribute, of: $0) == Int(AXMenuItemModifiers.shift.rawValue)
+            }
+            let result = item.map { AXUIElementPerformAction($0, kAXPressAction as CFString) }
+            if result == .success { return log.info("go to folder opened") }
+            log.error("go to folder failed item=\(item != nil, privacy: .public) result=\(result?.rawValue ?? 0, privacy: .public)")
+        }
+    }
+
+    private static func attribute<T>(_ name: String, of element: AXUIElement) -> T? {
+        var value: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, name as CFString, &value)
+        return value as? T
+    }
+
+    private static func children(of element: AXUIElement) -> [AXUIElement] { attribute(kAXChildrenAttribute, of: element) ?? [] }
 }
 
 /// Other apps that also react to a shortcut. macOS lets several register the same one, and then typing goes
