@@ -29,6 +29,7 @@ If it isn't there, find the app with `mdfind "kMDItemCFBundleIdentifier == 'app.
 | Action | Target | Example |
 |---|---|---|
 | `open` | app, file or URL | `$KC set f open /System/Library/CoreServices/Finder.app` |
+| `goToFolder` | none; Finder's Go to Folder, to type a path | `$KC set g goToFolder` |
 | `volumeUp`, `volumeDown`, `mute` | none | `$KC set u volumeUp` |
 | `input` | an input source id, or nothing for the next one | `$KC set s input` |
 | `shell` | a zsh command | `$KC set k shell 'shortcuts run "Focus"'` |

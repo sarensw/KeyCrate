@@ -9,7 +9,7 @@ A keyboard-shaped "virtual Stream Deck". Press the hotkey and the keyboard you'r
 swift test       # checks the layout/config data, keyboard detection and the slider math
 ```
 
-No permissions are needed. The hotkey uses Carbon `RegisterEventHotKey`, volume uses CoreAudio, layout switching uses Text Input Sources, and keyboard detection uses the keyboard type of the last key event.
+Only typing text and Go to Folder need a permission, Accessibility access. The hotkey uses Carbon `RegisterEventHotKey`, volume uses CoreAudio, layout switching uses Text Input Sources, and keyboard detection uses the keyboard type of the last key event.
 
 ## Settings (⌘, or the gear in the deck, or menu bar → Settings…)
 
@@ -24,6 +24,7 @@ Everything is saved to `~/.config/keycrate/config.json`, which is also fine to e
 | action | target | notes |
 |---|---|---|
 | `open` | app/file/folder path, or a URL (`raycast://…`, `https://…`) | closes the deck |
+| `goToFolder` | — | Finder's Go to Folder (⇧⌘G). Closes the deck, even while you hold Shift. Needs Accessibility access, which macOS asks for once |
 | `volumeUp` / `volumeDown` | — | hold Shift to tap again or hold the key. The two keys form one slider |
 | `mute` | — | toggles |
 | `input` | input source ID, e.g. `com.apple.keylayout.German` | empty = next enabled layout |

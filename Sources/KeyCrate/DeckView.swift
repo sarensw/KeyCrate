@@ -561,9 +561,13 @@ struct KeyCap: View {
         return url.hasDirectoryPath ? "folder" : "doc"
     }
 
+    /// The folder with an arrow came with macOS 26.
+    static let goToFolderSymbol = NSImage(systemSymbolName: "arrow.forward.folder", accessibilityDescription: nil) == nil ? "folder" : "arrow.forward.folder"
+
     private func symbol(_ action: KeyAction) -> String {
         switch action.action {
         case .open: Self.symbol(opening: action.target)
+        case .goToFolder: Self.goToFolderSymbol
         case .volumeUp: "speaker.wave.3.fill"
         case .volumeDown: "speaker.wave.1.fill"
         case .mute: system.muted ? "speaker.slash.fill" : "speaker.fill"
@@ -581,6 +585,7 @@ struct KeyCap: View {
     private func defaultTitle(_ action: KeyAction) -> String? {
         switch action.action {
         case .open: action.target.flatMap { Actions.url(for: $0) }.map { $0.isFileURL ? $0.deletingPathExtension().lastPathComponent : ($0.host() ?? $0.absoluteString) }
+        case .goToFolder: "Go to…" // the whole name doesn't fit on a key
         case .volumeUp, .volumeDown: action.action == .volumeUp || solo ? "\(Int((system.volume * 100).rounded()))%" : nil
         case .mute: system.muted ? "Muted" : nil
         case .input: system.inputName
@@ -665,7 +670,7 @@ struct KeyStyle {
         case .shell: "#2C2C2E"
         case .ext: "#7B3FC4"
         case .level, .text: "#3A3A3C"
-        case .back, .nextLevel, .previousLevel: "#005BB5"
+        case .goToFolder, .back, .nextLevel, .previousLevel: "#005BB5"
         }
     }
 

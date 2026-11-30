@@ -15,7 +15,7 @@ enum Command {
     static let usage = """
         keycrate keys [--level <id>]           what each key of your deck does
         keycrate set <key> <action> [<target>] [--title <t>] [--color <#RRGGBB>] [--symbol <SF Symbol>] [--level <id>] [--<setting> <value>]
-            open <app, file or URL> · volumeUp · volumeDown · mute · input [<input source id>] · shell <command>
+            open <app, file or URL> · goToFolder · volumeUp · volumeDown · mute · input [<input source id>] · shell <command>
             text <text or emoji> · level <id> · nextLevel · previousLevel · back · <extension>/<action> (see: keycrate extensions)
         keycrate clear <key> [--level <id>]
         keycrate decks                         every deck, and which one your keyboard shows
@@ -256,7 +256,7 @@ enum Command {
     @MainActor private static func describe(_ action: KeyAction, _ store: Store) -> String {
         let what: String = switch action.action {
         case .open: "open \(action.target ?? "")"
-        case .volumeUp, .volumeDown, .mute, .back, .nextLevel, .previousLevel: action.action.rawValue
+        case .goToFolder, .volumeUp, .volumeDown, .mute, .back, .nextLevel, .previousLevel: action.action.rawValue
         case .input: "input " + (action.target ?? "next")
         case .shell: "shell \(action.target ?? "")"
         case .text: "text \(action.target ?? "")"

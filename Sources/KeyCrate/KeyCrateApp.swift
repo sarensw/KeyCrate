@@ -264,6 +264,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Ordering out is the only way the panel gives it back; the shelf window over it stays as it is.
     private func handBack() {
         lingering = true // losing key status must not close the shelf early
+        holding?.invalidate() // or it takes the keyboard back
+        holding = nil
         panel.orderOut(nil)
     }
 
@@ -336,7 +338,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let ext = ref.flatMap { store.extensions[$0.id] }
         // Every key closes the deck, unless Shift is down: then it stays for more presses (volume, moving windows)
         // until Shift comes up. Holding the key repeats it.
-        let held = event.modifierFlags.contains(.shift)
+        // Go to Folder is for typing in, so it closes the deck either way.
+        let held = event.modifierFlags.contains(.shift) && action.action != .goToFolder
         if event.isARepeat, !held || action.action == .open { return } // held down, volume goes on, but an app opens once
         if let ref {
             guard let ext, let label = deck.layout.keys.first(where: { $0.code == code })?.label?.lowercased() else {
