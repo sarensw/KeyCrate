@@ -439,7 +439,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // A regular app while Settings is open: Dock icon, ⌘Tab, and the Edit menu text fields need for ⌘C/⌘V.
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
+        NSApp.activate(ignoringOtherApps: true) // macOS refuses a plain activate() after ⌘, in the deck: Settings came up behind
         settings?.makeKeyAndOrderFront(nil)
     }
 }
