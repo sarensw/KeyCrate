@@ -301,7 +301,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Each extension: one Swift file, compiled and signed into the App Sandbox\n# (see .claude/skills/keycrate-extension/SKILL.md). Xcode signs the app after this phase.\n# ponytail: host architecture only; compile per arch + lipo once Intel Macs matter.\nset -e\nfor src in \"$SRCROOT\"/Extensions/*/; do\n  id=$(plutil -extract id raw \"$src/manifest.json\")\n  exe=$(plutil -extract executable raw \"$src/manifest.json\")\n  dest=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Extensions/$(basename \"$src\")\"\n  mkdir -p \"$dest\"\n  cp \"$src/manifest.json\" \"$dest/\"\n  xcrun swiftc -O -sdk \"$SDKROOT\" \"$src/main.swift\" -o \"$dest/$exe\" \\\n    -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker \"$src/Info.plist\"\n  codesign --force --sign - --entitlements \"$src/sandbox.entitlements\" --identifier \"$id\" \"$dest/$exe\"\ndone\n";
+			shellScript = "# Each extension: one Swift file, compiled and signed into the App Sandbox\n# (see .claude/skills/keycrate-extension/SKILL.md). Xcode signs the app after this phase.\n# ponytail: host architecture only; compile per arch + lipo once Intel Macs matter.\nset -e\nfor src in \"$SRCROOT\"/Extensions/*/; do\n  id=$(plutil -extract id raw \"$src/manifest.json\")\n  exe=$(plutil -extract executable raw \"$src/manifest.json\")\n  dest=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Extensions/$(basename \"$src\")\"\n  mkdir -p \"$dest\"\n  cp \"$src/manifest.json\" \"$dest/\"\n  xcrun swiftc -O -target \"$(uname -m)-apple-macos$MACOSX_DEPLOYMENT_TARGET\" -sdk \"$SDKROOT\" \"$src/main.swift\" -o \"$dest/$exe\" \\\n    -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker \"$src/Info.plist\"\n  codesign --force --sign - --entitlements \"$src/sandbox.entitlements\" --identifier \"$id\" \"$dest/$exe\"\ndone\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -414,7 +414,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.4;
 				MARKETING_VERSION = 0.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -475,7 +475,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.4;
 				MARKETING_VERSION = 0.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;

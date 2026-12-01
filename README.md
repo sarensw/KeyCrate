@@ -1,6 +1,6 @@
 # KeyCrate
 
-An early prototype for macOS. Licensed under the GPL-3.0 ([LICENSE](LICENSE)). Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).
+An early prototype for macOS 26.4 and later. Licensed under the GPL-3.0 ([LICENSE](LICENSE)). Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 A keyboard-shaped "virtual Stream Deck". Press the hotkey and the keyboard you're typing on appears on screen. Press a key to run whatever action you assigned to it. The deck closes after each key. To press several in a row, such as volume up three times, hold Shift: the deck stays until you let go. That also opens several apps in one go: they open in the background, and the last one comes to the front when you let go.
 
@@ -39,7 +39,7 @@ The plate under the keys follows their shape: split halves stay split, empty cor
 
 In `config.json`:
 
-- `"look"`: `"tile"` (default; like a Stream Deck), `"keycap"` (like Mac keys) or `"glass"` (Liquid Glass on macOS 26 and later, a blur before). While Reduce transparency is on (System Settings → Accessibility → Display), macOS draws Glass solid.
+- `"look"`: `"tile"` (default; like a Stream Deck), `"keycap"` (like Mac keys) or `"glass"` (Liquid Glass). While Reduce transparency is on (System Settings → Accessibility → Display), macOS draws Glass solid.
 - `"appearance"`: `"system"` (default), `"dark"` or `"light"`.
 - `"decks"`: per keyboard, a different `look` or `appearance`, and `hidden` keys taken off the deck, for example `{"dygma-raise": {"appearance": "light", "hidden": ["fn", "☰"]}}`.
 

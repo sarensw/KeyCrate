@@ -8,6 +8,7 @@ Rules for every change to KeyCrate, whether a person or an agent writes it.
 - `swift test` runs the unit tests.
 - `scripts/check-command.sh` checks the `keycrate` command line against the built app.
 - Signing lives in `Config/*.xcconfig`. A Debug build is an app of its own ("KeyCrate Debug", `app.KeyCrate.debug`), signed to run locally. `./build.sh` makes a Release build, signed with the team's Developer ID, so macOS keeps its Accessibility access through new builds. Without that certificate, `./build.sh` signs it to run locally.
+- KeyCrate needs macOS 26.4 or later. The minimum is in `project.yml` and `Package.swift`, and in the extension skill's build command.
 - `project.yml` is the source of the Xcode project. After changing it, run `xcodegen generate` (`./build.sh` does too) and commit `KeyCrate.xcodeproj` with it.
 
 ## Work in issues

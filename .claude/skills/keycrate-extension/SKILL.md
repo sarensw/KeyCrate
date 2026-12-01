@@ -132,7 +132,7 @@ There is a complete example in the KeyCrate repo at `Extensions/system-stats/mai
 
 ```sh
 cd ~/.config/keycrate/extensions/battery
-swiftc -O main.swift -o battery -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist
+swiftc -O -target "$(uname -m)-apple-macos26.4" main.swift -o battery -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist
 codesign --force --sign - --entitlements sandbox.entitlements --identifier com.example.battery battery
 # act like KeyCrate: appear, wait, press, then EOF
 (printf '%s\n' '{"event":"appear","key":"o","action":"level","settings":{}}'; sleep 2; \

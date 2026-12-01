@@ -242,7 +242,7 @@ struct DeckPage: View {
     private var paletteItems: [(id: String, title: String, symbol: String)] {
         let symbols: [KeyAction.Kind: String] = [.open: "arrow.up.forward.app", .volumeUp: "speaker.wave.3.fill", .volumeDown: "speaker.wave.1.fill",
                                                  .mute: "speaker.slash.fill", .input: "globe", .shell: "terminal", .text: "face.smiling",
-                                                 .goToFolder: KeyCap.goToFolderSymbol]
+                                                 .goToFolder: "arrow.forward.folder"]
         let kinds: [KeyAction.Kind] = [.open, .goToFolder, .volumeUp, .volumeDown, .mute, .input, .shell, .text]
         return kinds.map { ($0.rawValue, $0.title, symbols[$0] ?? "square") }
             + store.config.levels.map { ("level:\($0.id)", "Open \($0.name)", "square.stack.3d.up") }
