@@ -299,7 +299,7 @@ private struct Plate: View {
 
     var body: some View {
         let shape = PathShape(path: path)
-        if look == .glass, #available(macOS 26, *) { // Liquid Glass: the desktop shows through, blurred. It brings its own edge and shadow.
+        if look == .glass { // Liquid Glass: the desktop shows through, blurred. It brings its own edge and shadow.
             ZStack {
                 Color.clear.glassEffect(.regular, in: shape)
                 // Plain dark glass is grey over white windows. A fill, not a glass tint: macOS drops the tint in a window
@@ -308,22 +308,10 @@ private struct Plate: View {
             }
             .environment(\.colorScheme, dark ? .dark : .light) // the deck's appearance, not the system's
         } else {
-            ZStack {
-                if look == .glass {
-                    VisualEffect(dark: dark).clipShape(shape, style: FillStyle(eoFill: true))
-                }
-                shape.fill(fill, style: FillStyle(eoFill: true))
-            }
-            .overlay(shape.stroke(dark ? Color.white.opacity(0.2) : Color.black.opacity(0.16), lineWidth: 1))
-            .shadow(color: .black.opacity(dark ? 0.5 : 0.28), radius: unit * 0.35, y: unit * 0.18)
-        }
-    }
-
-    private var fill: Color {
-        switch look {
-        case .tile: dark ? Color(hex: "#111215")! : Color(hex: "#E2E2E7")!
-        case .keycap: dark ? Color(hex: "#1C1C1E")! : Color(hex: "#E5E5EA")!
-        case .glass: dark ? Color.black.opacity(0.32) : Color.white.opacity(0.32)
+            let hex = look == .keycap ? (dark ? "#1C1C1E" : "#E5E5EA") : (dark ? "#111215" : "#E2E2E7")
+            shape.fill(Color(hex: hex)!, style: FillStyle(eoFill: true))
+                .overlay(shape.stroke(dark ? Color.white.opacity(0.2) : Color.black.opacity(0.16), lineWidth: 1))
+                .shadow(color: .black.opacity(dark ? 0.5 : 0.28), radius: unit * 0.35, y: unit * 0.18)
         }
     }
 }
@@ -331,23 +319,6 @@ private struct Plate: View {
 private struct PathShape: Shape {
     let path: Path
     func path(in rect: CGRect) -> Path { path }
-}
-
-/// Blurs what's behind the window, for the Glass look before macOS 26.
-private struct VisualEffect: NSViewRepresentable {
-    let dark: Bool
-
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.blendingMode = .behindWindow
-        view.state = .active
-        return view
-    }
-
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {
-        view.material = dark ? .hudWindow : .popover
-        view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua) // the deck's own appearance, not the system's
-    }
 }
 
 struct KeyCap: View {
@@ -561,13 +532,10 @@ struct KeyCap: View {
         return url.hasDirectoryPath ? "folder" : "doc"
     }
 
-    /// The folder with an arrow came with macOS 26.
-    static let goToFolderSymbol = NSImage(systemSymbolName: "arrow.forward.folder", accessibilityDescription: nil) == nil ? "folder" : "arrow.forward.folder"
-
     private func symbol(_ action: KeyAction) -> String {
         switch action.action {
         case .open: Self.symbol(opening: action.target)
-        case .goToFolder: Self.goToFolderSymbol
+        case .goToFolder: "arrow.forward.folder"
         case .volumeUp: "speaker.wave.3.fill"
         case .volumeDown: "speaker.wave.1.fill"
         case .mute: system.muted ? "speaker.slash.fill" : "speaker.fill"

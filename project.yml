@@ -2,7 +2,7 @@ name: KeyCrate
 options:
   bundleIdPrefix: app
   deploymentTarget:
-    macOS: "14.0"
+    macOS: "26.4" # TailBeatKit 2.0.0 calls a function that came with it (#62)
   createIntermediateGroups: true
 configFiles: # signing and the app's identity
   Debug: Config/Debug.xcconfig
@@ -63,7 +63,7 @@ targets:
             dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Extensions/$(basename "$src")"
             mkdir -p "$dest"
             cp "$src/manifest.json" "$dest/"
-            xcrun swiftc -O -sdk "$SDKROOT" "$src/main.swift" -o "$dest/$exe" \
+            xcrun swiftc -O -target "$(uname -m)-apple-macos$MACOSX_DEPLOYMENT_TARGET" -sdk "$SDKROOT" "$src/main.swift" -o "$dest/$exe" \
               -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$src/Info.plist"
             codesign --force --sign - --entitlements "$src/sandbox.entitlements" --identifier "$id" "$dest/$exe"
           done

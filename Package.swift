@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "KeyCrate",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS("26.4")], // as in project.yml
     dependencies: [
         .package(url: "https://github.com/tailbeat/tailbeatkit", from: "2.0.0"),
     ],
