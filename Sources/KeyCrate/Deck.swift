@@ -40,6 +40,18 @@ struct Layout: Decodable {
         keys.first { $0.label?.lowercased() == label.lowercased() }?.code
     }
 
+    /// The same keys, with the legends an input source types on them. Config keys follow the letter, so
+    /// "z" stays on the key labeled Z, whichever key that is.
+    func relabeled(_ labels: [Int: String]) -> Layout {
+        var copy = self
+        copy.placed = placed.map { placed in
+            var placed = placed
+            if let code = placed.key.code, let label = labels[code] { placed.key.label = label }
+            return placed
+        }
+        return copy
+    }
+
     /// Rows to places: each key starts where the one before it ended, plus its gap.
     static func place(_ rows: [[Key]]) -> [PlacedKey] {
         var placed: [PlacedKey] = []
@@ -345,6 +357,7 @@ struct DeckSettings: Codable, Equatable {
     var appearance: Appearance?
     var hidden: [String] = []    // legends taken off the deck; the plate closes up around the rest
     var spot: Spot?              // where it shows up; missing = the middle of the screen
+    var labels: String?          // the input source its keycaps follow; missing = automatic
     var margin: Double?          // distance from the screen's edge, in points
 
     init() {}
@@ -355,6 +368,7 @@ struct DeckSettings: Codable, Equatable {
         appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance)
         hidden = try c.decodeIfPresent([String].self, forKey: .hidden) ?? []
         spot = try c.decodeIfPresent(Spot.self, forKey: .spot)
+        labels = try c.decodeIfPresent(String.self, forKey: .labels)
         margin = try c.decodeIfPresent(Double.self, forKey: .margin)
     }
 }

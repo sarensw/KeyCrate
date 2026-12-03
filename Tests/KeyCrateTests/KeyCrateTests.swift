@@ -183,3 +183,16 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(config.actions(in: layout, level: "emoji")[kVK_ANSI_C]?.action == .mute)
     #expect(config.actions(in: layout, level: "emoji")[kVK_ANSI_Q] == KeyAction(action: .text, target: "😂"))
 }
+
+@MainActor @Test func keycapsFollowTheInputSourceAndConfigKeysFollowTheLetter() throws {
+    let layout = try Store.decode(Layout.self, from: resources.appending(path: "layouts/macbook-pro-de.json"))
+    let us = KeyLabels.labels(inputSourceID: "com.apple.keylayout.US", keyboard: .iso)
+    try #require(!us.isEmpty, "the U.S. layout is always installed")
+    let relabeled = layout.relabeled(us)
+    // The German file says Z on code 16; with U.S. labels that key is Y, and "z" moves to code 6.
+    #expect(relabeled.code(for: "y") == kVK_ANSI_Y && relabeled.code(for: "z") == kVK_ANSI_Z)
+    #expect(relabeled.code(for: "esc") == kVK_Escape, "glyph keys keep the layout's own legend")
+    var settings = DeckSettings()
+    settings.labels = "com.apple.keylayout.US"
+    #expect(DeckLabels.layout(layout, settings: settings).code(for: "z") == kVK_ANSI_Z)
+}
