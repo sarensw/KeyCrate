@@ -38,7 +38,8 @@ They talk in **JSON lines**: one JSON object per line on stdin, and one per line
 - `id`: reverse-DNS and globally unique.
 - `symbol`: an SF Symbol name, shown until the extension sends its own.
 - Every press closes the deck. For more presses the user holds Shift: the deck stays until they let go. That's their choice, not the extension's.
-- `settings`: text fields that KeyCrate shows in Settings. The values arrive with every event.
+- `settings`: text fields that KeyCrate shows in Settings. The values arrive with every event; an empty one is left out.
+- A setting with `"type": "volume"` is a menu of the mounted volumes instead. Its value is the volume's path, like `/Volumes/Backup`, and it's left out for the startup disk.
 
 ## 3. Protocol
 

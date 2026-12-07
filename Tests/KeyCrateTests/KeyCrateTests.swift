@@ -74,6 +74,7 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     let ext = try Store.decode(Extension.self, from: url)
     #expect(ext.id == "app.keycrate.system-stats")
     #expect(ext.action("cpu")?.symbol == "cpu")
+    #expect(ext.action("storage")?.settings?.first?.type == "volume", "Settings shows a menu of volumes")
 }
 
 @Test func extensionActionsPointAtExtensionAndAction() throws {

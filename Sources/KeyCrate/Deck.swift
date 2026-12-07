@@ -234,6 +234,7 @@ struct Extension: Decodable {
     struct Setting: Decodable {
         var key: String
         var title: String
+        var type: String?  // none: a text field · "volume": a menu of the mounted volumes, the value a path (none = the startup disk)
     }
     var id: String
     var name: String
