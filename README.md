@@ -117,7 +117,7 @@ Settings → General → AI assistants adds the KeyCrate skill to Claude Code (`
 An extension is a small native program (Swift recommended) with a `manifest.json`:
 - KeyCrate starts it only while the deck is open and talks to it in JSON lines over stdin/stdout. A closed deck means zero extension processes.
 - Extensions are signed into the App Sandbox. They can still put live content on keys (title, SF Symbol, meter) and ask KeyCrate to open apps or URLs.
-- **Bundled:** `Extensions/system-stats`, which shows CPU on O and memory on L and opens Activity Monitor when pressed.
+- **Bundled:** `Extensions/system-stats`, which shows CPU on O and memory on L and opens Activity Monitor when pressed. Its Free space action shows what's left on the startup disk or a volume you pick, and opens Disk Utility.
 - **Your own:** they go in `~/.config/keycrate/extensions/<name>/`.
 - **Building one:** the spec, template and build/sign/test steps are a Claude Code skill in [`.claude/skills/keycrate-extension/SKILL.md`](.claude/skills/keycrate-extension/SKILL.md). Claude Code picks it up in this repo, so you can ask it to "make a KeyCrate key that shows my battery".
 - **Publishing and selling:** see [docs/marketplace.md](docs/marketplace.md).

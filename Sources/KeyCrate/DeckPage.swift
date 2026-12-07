@@ -583,7 +583,15 @@ private struct KeyEditor: View {
                     case .shell:
                         TextField("Command", text: text(\.target), prompt: Text("shortcuts run \"My Shortcut\""))
                     case .ext:
-                        ForEach(extensionSettings, id: \.key) { TextField($0.title, text: setting($0.key)) }
+                        ForEach(extensionSettings, id: \.key) { field in
+                            if field.type == "volume" {
+                                Picker(field.title, selection: setting(field.key)) {
+                                    ForEach(volumes(keeping: action?.settings?[field.key]), id: \.path) { Text($0.name).tag($0.path) }
+                                }
+                            } else {
+                                TextField(field.title, text: setting(field.key))
+                            }
+                        }
                     case .level:
                         Picker("Level", selection: text(\.target)) {
                             Text("Choose…").tag("")
@@ -683,6 +691,20 @@ private struct KeyEditor: View {
 
     private func setting(_ key: String) -> Binding<String> {
         Binding { action?.settings?[key] ?? "" } set: { action?.settings = (action?.settings ?? [:]).merging([key: $0]) { $1 }.filter { !$0.value.isEmpty } }
+    }
+
+    /// For a volume setting: the startup disk as "" (no value), then the other mounted volumes by path.
+    /// A chosen volume that isn't connected stays in the list, so the menu still shows it.
+    private func volumes(keeping chosen: String?) -> [(path: String, name: String)] {
+        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeLocalizedNameKey], options: [.skipHiddenVolumes]) ?? []
+        var list: [(path: String, name: String)] = urls.map { url in
+            (path: url.path == "/" ? "" : url.path,
+             name: (try? url.resourceValues(forKeys: [.volumeLocalizedNameKey]))?.volumeLocalizedName ?? url.lastPathComponent)
+        }
+        if let chosen, !list.contains(where: { $0.path == chosen }) {
+            list.append((path: chosen, name: "\(URL(fileURLWithPath: chosen).lastPathComponent) (not connected)"))
+        }
+        return list
     }
 
     private func text(_ field: WritableKeyPath<KeyAction, String?>) -> Binding<String> {

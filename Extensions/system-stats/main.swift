@@ -1,8 +1,9 @@
-// KeyCrate extension: live CPU and memory usage on a key.
+// KeyCrate extension: live CPU, memory and free disk space on a key.
 // Protocol (.claude/skills/keycrate-extension/SKILL.md): one JSON object per line on stdin, one per line on stdout.
 import Foundation
 
-var keys: [String: String] = [:]  // deck key → action id ("cpu" or "memory")
+var keys: [String: String] = [:]     // deck key → action id ("cpu", "memory" or "storage")
+var volumes: [String: String] = [:]  // deck key → the volume Settings picked for "storage"; none = the startup disk
 var lastTicks = cpuTicks()
 
 /// Unbuffered on purpose: print() buffers when stdout is a pipe, so updates would arrive late.
@@ -40,11 +41,32 @@ func memoryUsage() -> Double {
     return Double(pages * UInt64(vm_kernel_page_size)) / Double(ProcessInfo.processInfo.physicalMemory)
 }
 
+/// Free space as Finder counts it (purgeable space is free) as the title; the meter shows how full the volume is.
+func storage(_ key: String) -> [String: Any] {
+    let url = URL(fileURLWithPath: volumes[key] ?? "/")
+    guard let values = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]),
+          let total = values.volumeTotalCapacity, total > 0,
+          let free = values.volumeAvailableCapacityForImportantUsage ?? values.volumeAvailableCapacity.map({ Int64($0) }) else {
+        return ["key": key, "title": "—", "level": 0] // not connected
+    }
+    return ["key": key, "title": bytes(free), "level": 1 - Double(free) / Double(total)]
+}
+
+/// "182 GB", "8.5 GB", "1.8 TB": short enough for a key, in decimal units like Finder's.
+func bytes(_ count: Int64) -> String {
+    let gb = Double(count) / 1e9
+    let (value, unit) = gb < 1000 ? (gb, "GB") : (gb / 1000, "TB")
+    return value.formatted(.number.precision(.fractionLength(value < 10 ? 1 : 0))) + " " + unit
+}
+
 func update() {
     let values = ["cpu": cpuUsage(), "memory": memoryUsage()]
     for (key, action) in keys {
-        guard let value = values[action] else { continue }
-        send(["key": key, "title": "\(Int((value * 100).rounded()))%", "level": value])
+        if action == "storage" {
+            send(storage(key))
+        } else if let value = values[action] {
+            send(["key": key, "title": "\(Int((value * 100).rounded()))%", "level": value])
+        }
     }
 }
 
@@ -54,8 +76,10 @@ func handle(_ line: String) {
     switch event["event"] as? String {
     case "appear":
         keys[key] = action
+        volumes[key] = (event["settings"] as? [String: Any])?["volume"] as? String
     case "press":
-        send(["key": key, "open": "/System/Applications/Utilities/Activity Monitor.app"])
+        let app = action == "storage" ? "Disk Utility" : "Activity Monitor"
+        send(["key": key, "open": "/System/Applications/Utilities/\(app).app"])
     default:
         break
     }
