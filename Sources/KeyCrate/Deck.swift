@@ -8,7 +8,7 @@ private let log = tb.Logger(subsystem: "app.KeyCrate", category: "config")
 /// A keyboard or any other deck shape, in key units (1 = a letter key).
 /// Either `rows` (keys left to right, like a physical keyboard) or `keys` with their own x and y (any shape).
 /// Partners ship one of these per keyboard; Settings credits the `author`.
-struct Layout: Decodable {
+struct Layout: Decodable, Equatable {
     var name: String
     var type: String?     // "ansi", "iso" or "jis": how KeyCrate tells your keyboards apart
     var author: String?
@@ -149,7 +149,7 @@ extension Layout {
 }
 
 /// A key and where it sits. `extra` is a second rectangle of the same key, like the upper part of the L-shaped ISO Enter.
-struct PlacedKey {
+struct PlacedKey: Equatable {
     var key: Key
     var x: Double
     var y: Double
@@ -160,7 +160,7 @@ struct PlacedKey {
     }
 }
 
-struct Key: Codable {
+struct Key: Codable, Equatable {
     var label: String?
     var code: Int?        // macOS virtual key code; nil = nothing to trigger (Touch ID, layer keys)
     var width: Double?
@@ -224,14 +224,14 @@ struct KeyAction: Codable, Equatable {
 
 /// A folder with manifest.json and an executable that KeyCrate runs while the deck is open.
 /// Protocol: .claude/skills/keycrate-extension/SKILL.md.
-struct Extension: Decodable {
-    struct Action: Decodable {
+struct Extension: Decodable, Equatable {
+    struct Action: Decodable, Equatable {
         var id: String
         var name: String
         var symbol: String?
         var settings: [Setting]?
     }
-    struct Setting: Decodable {
+    struct Setting: Decodable, Equatable {
         var key: String
         var title: String
         var type: String?  // none: a text field · "volume": a menu of the mounted volumes, the value a path (none = the startup disk)
@@ -517,10 +517,13 @@ struct ConfigError: Error, CustomStringConvertible {
                     layouts[url.deletingPathExtension().lastPathComponent] = try Self.decode(Layout.self, from: url)
                 }
             }
-            config = try Self.decode(Config.self, from: Self.configURL)
-            self.layouts = layouts
-            extensions = Self.loadExtensions()
-            error = nil
+            let config = try Self.decode(Config.self, from: Self.configURL)
+            let extensions = Self.loadExtensions()
+            // Only what changed: each assignment redraws what shows it, Settings included.
+            if config != self.config { self.config = config }
+            if layouts != self.layouts { self.layouts = layouts }
+            if extensions != self.extensions { self.extensions = extensions }
+            if self.error != nil { self.error = nil }
         } catch {
             self.error = "\(error)"
             log.error("config failed reason=\("\(error)", privacy: .public)")
@@ -579,7 +582,7 @@ struct ConfigError: Error, CustomStringConvertible {
     }
 }
 
-struct SystemState {
+struct SystemState: Equatable {
     var volume: Float = 0
     var muted = false
     var inputName = ""
