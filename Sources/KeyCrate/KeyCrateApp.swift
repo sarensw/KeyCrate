@@ -1,4 +1,6 @@
 import AppKit
+import Carbon
+import CoreServices
 import SwiftUI
 import tb
 
@@ -38,6 +40,17 @@ final class Panel: NSPanel {
     // here: macOS refuses its activation, so the cure is a hotkey nobody else uses (README).
 }
 
+/// Everything the deck's main level and size come from. While it stays the same, the hidden panel already shows it.
+private struct Inputs: Equatable {
+    var deck: String
+    var config: Config
+    var layout: Layout?
+    var extensions: [String: Extension]
+    var labels: String          // the input source the legends follow
+    var keyboardType: String?   // a free deck takes the shape of the keyboard typed on
+    var screen: CGSize?         // the visible part of the deck's screen, which may shrink the deck
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = Store()
     let deck = Deck()
@@ -51,6 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var front: String?                  // the last thing opened meanwhile: it comes to the front when Shift comes up
     private var pendingHide: DispatchWorkItem?
     private var levelHotkeys: [UInt32: String] = [:]  // hotkey id → the level it opens
+    private var prepared: Inputs?               // what the panel shows on its main level; while ⌘Space wants the same, it only goes on screen
+    private var showing: ContinuousClock.Instant?  // ⌘Space came: until the deck is really on screen
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Non-activating: the app you came from stays frontmost, so focus returns to it on close.
@@ -74,6 +89,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         signal(SIGPIPE, SIG_IGN) // an extension that quits early must not take KeyCrate down with it
         host.onMessage = { [weak self] in self?.received($0) }
         Command.listen(store: store)
+        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: panel, queue: .main) { [weak self] _ in
+            guard let self, let start = showing, panel.occlusionState.contains(.visible) else { return }
+            showing = nil
+            log.info("deck on screen ms=\((ContinuousClock.now - start) / .milliseconds(1), privacy: .public)")
+        }
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             guard let self, !lingering, holding == nil else { return }
             hide()
@@ -91,7 +111,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let level = levelHotkeys[id] { panel.isKeyWindow && deck.level?.id == level ? hide() : show(level: level) } else { toggle() }
         }
         reload()
-        prepare(keyboard: store.config.keyboard) // warm up: the first ⌘Space shouldn't pay for SwiftUI's first layout
+        watchFiles()
+        // Legends and size also come from outside KeyCrate. Delivered even while KeyCrate isn't the active app.
+        for name in [kTISNotifySelectedKeyboardInputSourceChanged, kTISNotifyEnabledKeyboardInputSourcesChanged] {
+            DistributedNotificationCenter.default().addObserver(self, selector: #selector(refresh), name: Notification.Name(name! as String),
+                                                                object: nil, suspensionBehavior: .deliverImmediately)
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        ready() // the first ⌘Space shouldn't pay for SwiftUI's first layout either
         log.info("launched")
         if CommandLine.arguments.contains("--show") { // dev: open without the hotkey; `--level level-2` on a level
             show(level: CommandLine.arguments.firstIndex(of: "--level").flatMap { CommandLine.arguments.dropFirst($0 + 1).first })
@@ -106,11 +133,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Cheap enough (a few small JSON files) to run on every open, so edits apply without a restart.
     private func reload() {
         store.load()
         deck.message = store.error // keeps showing the last good keyboard and actions
         if store.config.hotkey != registeredHotkey { registerHotkey() }
+    }
+
+    /// Edits from outside KeyCrate (an editor, a script) apply right away, so ⌘Space never has to read the files.
+    /// Settings and the command line save theirs, which brings them here too.
+    private func watchFiles() {
+        var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
+        let changed: FSEventStreamCallback = { _, info, _, _, _, _ in
+            guard let info else { return }
+            let app = Unmanaged<AppDelegate>.fromOpaque(info).takeUnretainedValue()
+            app.reload()
+            app.ready()
+        }
+        // Where links lead too: dotfiles often keep these in a repo.
+        let paths = Set([Store.dir, Store.configURL.resolvingSymlinksInPath().deletingLastPathComponent(),
+                         Store.dir.appending(path: "layouts"), Store.dir.appending(path: "extensions")]
+            .map { $0.resolvingSymlinksInPath().path }.filter { FileManager.default.fileExists(atPath: $0) })
+        // ponytail: runs as long as the app does, so it's never stopped or released.
+        guard let stream = FSEventStreamCreate(nil, changed, &context, Array(paths) as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
+                                               0.3, FSEventStreamCreateFlags(kFSEventStreamCreateFlagNone)) else { return log.error("config not watched") }
+        FSEventStreamSetDispatchQueue(stream, .main)
+        FSEventStreamStart(stream)
+    }
+
+    /// Everything the deck's content and size come from, for the deck ⌘Space would show now.
+    private func inputs(deck id: String) -> Inputs {
+        Inputs(deck: id, config: store.config, layout: store.layouts[id], extensions: store.extensions,
+               labels: MainActor.assumeIsolated { KeyLabels.currentInputSourceID }, keyboardType: KeyboardType.current,
+               screen: deckScreen?.visibleFrame.size)
+    }
+
+    /// While the deck is hidden: has it show what the next ⌘Space wants, so that showing it is only ordering it in.
+    private func ready() {
+        guard !panel.isVisible else { return }
+        let id = store.config.deckShown(on: keyboard(typing: KeyboardType.current))
+        guard prepared != inputs(deck: id) else { return }
+        deck.level = nil
+        prepare(keyboard: id)
+        log.info("deck readied keyboard=\(id, privacy: .public)")
+    }
+
+    @objc private func refresh() {
+        prepared = nil
+        ready()
     }
 
     func registerHotkey() {
@@ -133,6 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Puts a keyboard on the deck and fits the panel to the screen.
     private func prepare(keyboard id: String) {
+        prepared = nil
         guard let file = store.layouts[id] else { return say("Keyboard \"\(id)\" not found") }
         // Text Input Sources only work on the main thread, where the deck is always prepared.
         let settings = store.config.deck(id)
@@ -143,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         deck.silent = store.config.silent
         put(layout, look: settings)
         fit()
+        prepared = deck.level == nil ? inputs(deck: id) : nil
     }
 
     private func put(_ layout: Layout, look settings: DeckSettings) {
@@ -165,7 +236,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // and the panel then grows from its top-left corner, off center.
         view.layoutSubtreeIfNeeded()
         var size = view.fittingSize
-        let mouse = NSEvent.mouseLocation
         guard let screen = (previewScreen ?? deckScreen)?.visibleFrame else { return }
         let scale = min(1, screen.width * 0.95 / size.width, screen.height * 0.9 / size.height)
         if scale < 1 { // never bigger than the screen, e.g. a big key size on the laptop display
@@ -174,10 +244,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             size = view.fittingSize
         }
         panel.setContentSize(size)
+        place(bottomOf: previewScreen)
+    }
+
+    /// Puts the panel on the deck's spot. That can follow the pointer, the panel's size can't.
+    private func place(bottomOf previewScreen: NSScreen? = nil) {
+        guard let screen = (previewScreen ?? deckScreen)?.visibleFrame else { return }
         let settings = store.config.deck(deck.keyboard)
         // The panel holds clear room for the plate's shadow; the margin counts from the plate itself.
         let spot = previewScreen == nil ? settings.spot ?? .center : .bottom
-        panel.setFrameOrigin(spot.origin(for: size, in: screen, margin: settings.margin ?? 16, mouse: mouse,
+        panel.setFrameOrigin(spot.origin(for: panel.frame.size, in: screen, margin: settings.margin ?? 16, mouse: NSEvent.mouseLocation,
                                          slack: DeckMetrics(unit: deck.unit).margin))
         shelf.setFrame(panel.frame, display: false)
     }
@@ -200,19 +276,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func show(level: String? = nil) {
         let start = ContinuousClock.now
         hide() // fresh every time, e.g. when the shelf is still showing the last key
-        reload()
+        showing = start
         panel.onlyToLookAt = false
-        deck.level = store.config.level(level)
         let type = KeyboardType.current
-        prepare(keyboard: store.config.deckShown(on: keyboard(typing: type)))
+        let id = store.config.deckShown(on: keyboard(typing: type))
+        // Usually the hidden panel shows this deck already, and only goes on screen. Rebuilding and redrawing all of it
+        // on every ⌘Space, in an app macOS had swapped out meanwhile, is what made the deck take a second.
+        let reused = prepared == inputs(deck: id)
+        if reused { place() } else { prepare(keyboard: id) }
+        if let wanted = store.config.level(level) { open(level: wanted) } // like its key on the deck
         panel.makeKeyAndOrderFront(nil)
         if deck.silent { shelf.orderFrontRegardless() }
-        startExtensions()
+        // The volume and the extensions follow the first frame: right after Core Animation (order 2,000,000) commits it.
+        // Audio, input sources and launching processes can take long in an app that was swapped out.
+        let later = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, 2_000_001) { [self] _, _ in
+            guard panel.isVisible else { return } // closed again meanwhile
+            let system = SystemState.read()
+            if deck.system != system { deck.system = system }
+            startExtensions()
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), later, .commonModes)
         let ms = (ContinuousClock.now - start) / .milliseconds(1)
-        log.info("deck shown keyboard=\(self.deck.keyboard, privacy: .public) type=\(type ?? "unknown", privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public) ms=\(ms, privacy: .public)")
+        log.info("deck shown keyboard=\(self.deck.keyboard, privacy: .public) type=\(type ?? "unknown", privacy: .public) reused=\(reused, privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public) ms=\(ms, privacy: .public)")
     }
 
     private func hide() {
+        showing = nil
         pendingHide?.cancel()
         lingering = false
         holding?.invalidate()
@@ -225,7 +314,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         deck.live = [:]
         deck.pressed = nil
         deck.level = nil
+        deck.message = store.error
         log.info("deck hidden")
+        DispatchQueue.main.async { [weak self] in self?.ready() } // e.g. back from a level, for the next ⌘Space
     }
 
     /// While Shift is down, the deck stays open and keeps the keyboard, whatever an app it opened does.
@@ -272,7 +363,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A toast on the deck. Silent mode's shelf has no room for one, so the keyboard comes back with it.
     private func say(_ message: String) {
         deck.message = message
-        if deck.silent { fit() }
+        if deck.silent {
+            fit()
+            prepared = nil
+        }
     }
 
     private func settingsFromDeck() {
@@ -368,6 +462,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func open(level: Level?) {
         deck.level = level
         deck.actions = store.config.actions(in: deck.layout, level: level?.id)
+        prepared = nil
         if deck.hideUnassigned { fit() } // another level, another shape
         log.info("level opened id=\(level?.id ?? "main", privacy: .public)")
     }
@@ -394,6 +489,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func preview(_ id: String?) {
         if !panel.onlyToLookAt || !panel.isVisible { hide() } // going back and forth stays in place
         panel.onlyToLookAt = true
+        prepared = nil
         var unit = store.config.size
         let real = id ?? store.config.deckShown(on: store.config.keyboard)
         if let file = store.layouts[real], let screen = deckScreen?.visibleFrame.size {
