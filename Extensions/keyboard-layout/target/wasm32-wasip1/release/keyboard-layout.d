@@ -1,0 +1,1 @@
+/Users/sarensw/Products/KeyCrate/KeyCrate/Extensions/keyboard-layout/target/wasm32-wasip1/release/keyboard-layout.wasm: /Users/sarensw/Products/KeyCrate/KeyCrate/Extensions/keyboard-layout/src/main.rs

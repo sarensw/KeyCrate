@@ -19,7 +19,7 @@ Only typing text and Go to Folder need a permission, Accessibility access. The h
 - **Show only assigned keys:** drops the empty keys. The plate closes up around the rest, so the deck takes the shape of what you use.
 - **Silent mode:** for keys you know by heart. The hotkey shows one empty key in the middle of the screen instead of the keyboard. The key you press appears there for half a second while its action runs, and your typing is back in your app at once. Hold Shift to keep it open for more presses. If something goes wrong, such as a config error, the full keyboard shows instead, with the message.
 
-Everything is saved to `~/.config/keycrate/config.json`, which is also fine to edit by hand. It is re-read on every open, and missing fields fall back to defaults. Keys are named by their legend, case-insensitive, so one binding works on every keyboard that has that legend.
+Everything is saved to `~/.config/keycrate/config.json`, which is also fine to edit by hand. It is re-read on every open, and missing fields fall back to defaults. Keys are named by their legend, case-insensitive, so one binding works on every keyboard that has that legend. While you type without Latin letters (Hiragana, Russian, Greek), the deck keeps the legends of the Latin layout macOS pairs with it, so your keys stay.
 
 | action | target | notes |
 |---|---|---|
