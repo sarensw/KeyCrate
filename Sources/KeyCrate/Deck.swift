@@ -222,7 +222,7 @@ struct KeyAction: Codable, Equatable {
     }
 }
 
-/// A folder with manifest.json and an executable that KeyCrate runs while the deck is open.
+/// A folder with manifest.json and plugin.wasm, a WebAssembly module that KeyCrate runs while the deck is open.
 /// Protocol: .claude/skills/keycrate-extension/SKILL.md.
 struct Extension: Decodable, Equatable {
     struct Action: Decodable, Equatable {
@@ -241,11 +241,19 @@ struct Extension: Decodable, Equatable {
     var version: String
     var author: String?
     var description: String?
-    var executable: String
     var actions: [Action]
+    var network: [String]?      // what it may reach through KeyCrate: "local" (your network), "api.example.com", "*.example.com"
     var folder: URL?            // where it was found, not part of the manifest
+    var data: URL?              // its own folder, /data inside the module; not part of the manifest
 
+    var module: URL? { folder?.appending(path: "plugin.wasm") }
     func action(_ id: String) -> Action? { actions.first { $0.id == id } }
+
+    /// How the install dialog and Settings name what it may reach; nil when it needs nothing.
+    static func reach(_ network: [String]?) -> String? {
+        guard let network, !network.isEmpty else { return nil }
+        return network.map { $0 == "local" ? "your local network" : $0 }.formatted(.list(type: .and))
+    }
 }
 
 /// What an extension says about one of its keys. Omitted fields keep their value.
@@ -254,7 +262,7 @@ struct ExtensionMessage: Decodable {
     var title: String?
     var symbol: String?
     var level: Double?
-    var open: String?           // ask KeyCrate to open an app, file or URL (works from a sandbox)
+    var open: String?           // ask KeyCrate to open an app, file or URL
 }
 
 struct Live: Equatable {
@@ -273,7 +281,7 @@ struct Config: Codable, Equatable {
     var look = Look.tile                 // every deck's look, unless the deck or a key says otherwise
     var appearance = Appearance.system
     var screen = ScreenChoice.mouse      // where decks show up
-    var registry: String?                // marketplace index.json URL
+    var registry: String?                // marketplace index.json URL; none = Marketplace.registry
     var keys: [String: KeyAction] = [:]  // by legend, lowercased
     var decks: [String: DeckSettings] = [:]  // by layout id
     var shows: [String: String] = [:]    // keyboard you type on → the deck it shows; missing = its own
@@ -459,6 +467,8 @@ struct ConfigError: Error, CustomStringConvertible {
     static let dir = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/keycrate")
     static var configURL: URL { dir.appending(path: "config.json") }
     static var extensionsDir: URL { dir.appending(path: "extensions") }
+    /// Each extension's own folder. Not in ~/.config, which people often publish with their dotfiles.
+    static var dataDir: URL { FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/KeyCrate/Extensions") }
     static var layoutsDir: URL { dir.appending(path: "layouts") }
 
     /// Decks you made, saved in ~/.config/keycrate/layouts. The bundled ones don't change.
@@ -538,7 +548,11 @@ struct ConfigError: Error, CustomStringConvertible {
             for folder in folders {
                 do {
                     var ext = try decode(Extension.self, from: folder.appending(path: "manifest.json"))
+                    guard FileManager.default.fileExists(atPath: folder.appending(path: "plugin.wasm").path) else {
+                        throw ConfigError(description: "no plugin.wasm: extensions are WebAssembly now, native ones don't run anymore")
+                    }
                     ext.folder = folder
+                    ext.data = dataDir.appending(path: ext.id)
                     found[ext.id] = ext
                 } catch {
                     log.error("extension skipped folder=\(folder.lastPathComponent, privacy: .public) reason=\("\(error)", privacy: .public)")

@@ -7,7 +7,7 @@ private let log = tb.Logger(subsystem: "app.KeyCrate", category: "command")
 /// `KeyCrate.app/Contents/MacOS/KeyCrate set o system-stats/cpu`. The running app does the work, so the config has one
 /// writer and installing an extension always waits for your OK in KeyCrate.
 enum Command {
-    static let names: Set<String> = ["keys", "set", "clear", "decks", "import", "show", "extensions", "search", "install", "help"]
+    static let names: Set<String> = ["keys", "set", "clear", "decks", "import", "show", "extensions", "search", "install", "guide", "check", "help"]
     private static let app = Bundle.main.bundleIdentifier ?? "app.KeyCrate" // a Debug build has its own
     private static let request = Notification.Name(app + ".command")
     private static let reply = Notification.Name(app + ".reply")
@@ -24,15 +24,31 @@ enum Command {
         keycrate extensions                    installed extensions, their actions and settings
         keycrate search [<words>]              extensions in the marketplace
         keycrate install <id>                  waits for your OK in KeyCrate
+        keycrate guide                         how to build an extension: give this to your AI assistant
+        keycrate check <folder> [--press <action>] [--<setting> <value>]
+                                               runs the extension in that folder like the deck does, and says what's wrong
         """
 
     // MARK: Terminal side
 
     /// Sends the command to the running app and prints its answer. Returns the exit code.
     static func send(_ args: [String]) -> Int32 {
-        if args.first == "help" {
+        switch args.first { // these need no running app
+        case "help":
             print(usage)
             return 0
+        case "guide":
+            guard let url = Bundle.main.url(forResource: "SKILL", withExtension: "md", subdirectory: "keycrate-extension"),
+                  let guide = try? String(contentsOf: url, encoding: .utf8) else {
+                FileHandle.standardError.write(Data("The guide is missing from this build of KeyCrate.\n".utf8))
+                return 1
+            }
+            print(guide)
+            return 0
+        case "check":
+            return Check.run(Array(args.dropFirst()))
+        default:
+            break
         }
         guard NSRunningApplication.runningApplications(withBundleIdentifier: app).contains(where: { $0.processIdentifier != getpid() }) else {
             FileHandle.standardError.write(Data("KeyCrate isn't running. Open it first: open -a KeyCrate\n".utf8))
@@ -213,10 +229,7 @@ enum Command {
     }
 
     @MainActor private static func listings(_ store: Store) async throws -> [Listing] {
-        guard let registry = store.config.registry.flatMap(URL.init(string:)) else {
-            throw ConfigError(description: "No marketplace set up: \"registry\" in config.json is empty.")
-        }
-        return try await Marketplace.listings(from: registry)
+        try await Marketplace.listings(from: Marketplace.registry(store.config))
     }
 
     @MainActor private static func search(_ words: [String], _ store: Store) async throws -> String {
@@ -237,10 +250,9 @@ enum Command {
         }
         let alert = NSAlert()
         alert.messageText = "Install \(listing.name)?"
-        let needs = (listing.entitlements ?? []).map { $0.replacingOccurrences(of: "com.apple.security.", with: "") }
         alert.informativeText = "Something asked KeyCrate to install this extension\(listing.author.map { " by \($0)" } ?? ""), "
-            + "for example your AI assistant through the keycrate command. It runs in its own sandbox"
-            + (needs.isEmpty ? "." : " and may use: \(needs.joined(separator: ", ")).")
+            + "for example your AI assistant through the keycrate command. It runs sealed off inside KeyCrate"
+            + (Extension.reach(listing.network).map { " and can connect to \($0)." } ?? " and can't connect to anything.")
         alert.addButton(withTitle: "Install")
         alert.addButton(withTitle: "Don't Install")
         NSApp.activate()
