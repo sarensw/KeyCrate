@@ -172,6 +172,12 @@ private final class Runner {
             trace?("!! \"open\" without a press of one of its keys: ignored")
             message.open = nil
         }
+        if message.type != nil, !mayChangeThings || !ext.bundled {
+            // ponytail: KeyCrate's own extensions only; a permission in the manifest, shown at install, once another one needs it
+            log.error("extension typed without a press, or isn't KeyCrate's own id=\(self.ext.id, privacy: .public)")
+            trace?(ext.bundled ? "!! \"type\" without a press of one of its keys: ignored" : "!! \"type\" is for KeyCrate's own extensions: ignored")
+            message.type = nil
+        }
         deliver(self, message)
     }
 

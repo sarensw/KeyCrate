@@ -39,25 +39,26 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
 }
 
 @Test func partialConfigFallsBackToDefaults() throws {
-    let config = try JSONDecoder().decode(Config.self, from: Data(#"{"keys": {"S": {"action": "text", "target": "🙂"}}}"#.utf8))
+    let config = try JSONDecoder().decode(Config.self, from: Data(#"{"keys": {"S": {"action": "shell", "target": "say hi"}}}"#.utf8))
     #expect(config.hotkey == "cmd+space")
-    #expect(config.keys["s"]?.action == .text)
+    #expect(config.keys["s"]?.action == .shell)
 }
 
 @Test func keysFromBeforeExtensionsAreTheBundledExtensionsActions() throws {
-    let json = #"{"keys": {"b": {"action": "open", "target": "/Applications/Safari.app", "title": "Web"}, "g": {"action": "open", "target": "https://github.com"}, "u": {"action": "volumeUp"}, "m": {"action": "mute"}, "s": {"action": "input", "target": "com.apple.keylayout.German"}, "x": {"action": "input"}}}"#
+    let json = #"{"keys": {"b": {"action": "open", "target": "/Applications/Safari.app", "title": "Web"}, "g": {"action": "open", "target": "https://github.com"}, "u": {"action": "volumeUp"}, "m": {"action": "mute"}, "s": {"action": "input", "target": "com.apple.keylayout.German"}, "x": {"action": "input"}, "t": {"action": "text", "target": "🎉"}}}"#
     let config = try JSONDecoder().decode(Config.self, from: Data(json.utf8))
     #expect(config.keys["b"] == KeyAction(action: .ext, target: "app.keycrate.apps/open", title: "Web", settings: ["app": "/Applications/Safari.app"]))
     #expect(config.keys["g"] == KeyAction(action: .ext, target: "app.keycrate.links/open", settings: ["url": "https://github.com"]))
     #expect(config.keys["u"]?.target == "app.keycrate.audio/up" && config.keys["m"]?.target == "app.keycrate.audio/mute")
     #expect(config.keys["s"]?.settings == ["layout": "com.apple.keylayout.German"] && config.keys["x"]?.settings == nil)
+    #expect(config.keys["t"] == KeyAction(action: .ext, target: "app.keycrate.emoji/type", settings: ["text": "🎉"]))
     // Saved, they're written as what they are now.
     let saved = try JSONEncoder().encode(config.keys)
     #expect(try JSONDecoder().decode([String: KeyAction].self, from: saved) == config.keys)
     #expect(!String(decoding: saved, as: UTF8.self).contains("volumeUp"))
     // Each one is an action of a bundled extension, with the setting it fills.
     let bundled = try bundledExtensions()
-    for kind in ["open", "volumeUp", "volumeDown", "mute", "input"] {
+    for kind in ["open", "volumeUp", "volumeDown", "mute", "input", "text"] {
         let action = try #require(KeyAction.moved(kind, target: kind == "open" ? "/Applications/Safari.app" : "x"))
         let ref = try #require(action.extensionRef)
         let settings = Set(bundled.first { $0.id == ref.id }?.action(ref.action)?.settings?.map(\.key) ?? [])
@@ -180,13 +181,16 @@ private func bundledExtensions() throws -> [Extension] {
 
 @MainActor @Test func extensionsChangeThingsOnlyAfterAPress() async throws {
     // Without a press, KeyCrate drops an "open" and refuses to change the volume; after one, the "open" goes through.
+    // Typing is for KeyCrate's own extensions, press or not.
     let (messages, trace) = try await runEcho(events: [
         ["key": "a", "open": "https://example.com/1"],
         ["id": "1", "request": "audio", "muted": "toggle"],
         ["event": "press", "key": "a", "action": "echo", "settings": [:]],
         ["key": "a", "open": "https://example.com/2"],
+        ["key": "a", "type": "hi"],
     ])
     #expect(messages.compactMap(\.open) == ["https://example.com/2"], "\(trace)")
+    #expect(messages.allSatisfy { $0.type == nil } && trace.contains { $0.contains("\"type\" is for KeyCrate's own extensions") }, "\(trace)")
     #expect(trace.contains { $0.contains("audio changed without a press") } && trace.contains { $0.contains("Only a press") }, "\(trace)")
 }
 
@@ -343,9 +347,10 @@ private func bundledExtensions() throws -> [Extension] {
     let layout = try Store.decode(Layout.self, from: resources.appending(path: "layouts/dygma-raise.json"))
     var config = try Store.decode(Config.self, from: resources.appending(path: "config.json"))
     let second = try #require(config.levels.first)
-    #expect(second.id == "level-2" && second.keys.values.filter { $0.action == .text }.count == 20 && second.keys["d"]?.action == .back)
+    let laughing = KeyAction(action: .ext, target: "app.keycrate.emoji/type", settings: ["text": "😂"])
+    #expect(second.id == "level-2" && second.keys.values.filter { $0.target == laughing.target }.count == 20 && second.keys["d"]?.action == .back)
     #expect(config.actions(in: layout)[kVK_ANSI_D] == KeyAction(action: .level, target: second.id))
-    #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_Q] == KeyAction(action: .text, target: "😂"))
+    #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_Q] == laughing)
     // A level's own keys, and the main level's where it says so.
     #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_C] == nil, "C opens Calendar on main, nothing on the second level")
     config.levels[0].fallThrough = true
@@ -360,7 +365,7 @@ private func bundledExtensions() throws -> [Extension] {
     config.keys["v"] = KeyAction(action: .nextLevel)
     config.keys["q"] = KeyAction(action: .previousLevel)
     #expect(config.actions(in: layout, level: "level-3") == [kVK_ANSI_V: KeyAction(action: .nextLevel), kVK_ANSI_Q: KeyAction(action: .previousLevel)])
-    #expect(config.actions(in: layout, level: "level-2")[kVK_ANSI_Q] == KeyAction(action: .text, target: "😂"))
+    #expect(config.actions(in: layout, level: "level-2")[kVK_ANSI_Q] == laughing)
     // Nothing adds levels to a config that has none.
     let bare = try JSONDecoder().decode(Config.self, from: Data(#"{"keys": {"c": {"action": "mute"}}}"#.utf8))
     #expect(bare.levels.isEmpty && bare.keys["d"] == nil)

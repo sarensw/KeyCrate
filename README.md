@@ -26,7 +26,6 @@ Everything is saved to `~/.config/keycrate/config.json`, which is also fine to e
 | action | target | notes |
 |---|---|---|
 | `extension` | `<extension id>/<action id>`, plus `settings` | opening apps and links, volume and the keyboard layout too: see the table below and Extensions |
-| `text` | text or an emoji | typed into the app in front |
 | `shell` | zsh command (login shell) | e.g. `shortcuts run "My Shortcut"` |
 | `goToFolder` | — | Finder's Go to Folder (⇧⌘G). Closes the deck, even while you hold Shift. Needs Accessibility access, which macOS asks for once |
 | `level`, `back`, `nextLevel`, `previousLevel` | a level's id for `level` | more keys behind one key |
@@ -40,9 +39,10 @@ The bundled extensions' actions, for example `"b": {"action": "extension", "targ
 | `app.keycrate.audio/up`, `…/down` | — | hold Shift to tap again or hold the key. The two keys form one slider |
 | `app.keycrate.audio/mute` | — | toggles |
 | `app.keycrate.keyboard-layout/switch` | `layout`: an input source ID, e.g. `com.apple.keylayout.German` | none = the next enabled layout |
+| `app.keycrate.emoji/type` | `text`: an emoji or any text | typed into the app in front, see Levels |
 | `app.keycrate.system-stats/cpu`, `…/memory`, `…/storage` | `volume` for storage: a path | press for Activity Monitor or Disk Utility |
 
-Configs from before these were extensions still work: KeyCrate reads `open`, `volumeUp`, `volumeDown`, `mute` and `input` as these actions, and writes them that way when it saves.
+Configs from before these were extensions still work: KeyCrate reads `open`, `volumeUp`, `volumeDown`, `mute`, `input` and `text` as these actions, and writes them that way when it saves.
 
 The hotkey is `"hotkey": "cmd+space"` (JSON only for now). Pick a shortcut no other app uses: macOS lets several apps register the same one, and both react. With Raycast also on ⌘Space, for example, your typing goes nowhere after the deck closes until you click.
 
@@ -101,11 +101,11 @@ The config KeyCrate starts with has a second level, set up as emojis: the 20 mos
 
 ```json
 "levels": [{"id": "level-2", "name": "Emoji", "symbol": "😀", "hotkey": "ctrl+cmd+space", "fallThrough": false,
-            "keys": {"q": {"action": "text", "target": "😂"}, "d": {"action": "back"}}}],
+            "keys": {"q": {"action": "extension", "target": "app.keycrate.emoji/type", "settings": {"text": "😂"}}, "d": {"action": "back"}}}],
 "keys": {"d": {"action": "level", "target": "level-2"}}
 ```
 
-- `text` types its text or emoji into the app in front. That needs Accessibility access, which macOS asks for once; until then, the text goes to the clipboard. Hold Shift to type several in a row.
+- Emoji keys type their emoji or text into the app in front. That needs Accessibility access, which macOS asks for once; until then, the text goes to the clipboard. Hold Shift to type several in a row.
 - `"fallThrough": true` lets keys without an action on the level do what they do on the main level.
 - `nextLevel` and `previousLevel` go through Main and every level in order, and round again. Put them on Main: they work on every level, unless a level uses that key for something else.
 
@@ -132,7 +132,7 @@ Settings → General → AI assistants adds the KeyCrate skill to Claude Code (`
 An extension is a small WebAssembly program (WASI 0.1, so Rust, Go, C, Zig…) with a `manifest.json`:
 - KeyCrate runs it inside its own process with [WasmKit](https://github.com/swiftwasm/WasmKit) while the deck is open, and talks to it in JSON lines over stdin/stdout. It also runs for a moment whenever KeyCrate readies the deck (at launch, after a change), and KeyCrate keeps what its keys show, so they're drawn from the deck's first frame.
 - It puts content on keys (title, SF Symbol, an app's icon, meter), and asks KeyCrate for the rest: CPU, memory and disk numbers, the volume, the keyboard layout, HTTP to the hosts its manifest lists, opening an app or URL. Opening something and changing the volume or layout work only after a press of its key. It sees no files but its own `/data` folder.
-- **Bundled:** everything on a key is an extension, KeyCrate's own too, each a short Rust program in `Extensions/`: Apps (an app, file or folder, with its icon), Links, Audio (volume up and down as one slider, and mute), Keyboard Layout, and System Stats (CPU, memory and free space on the startup disk or a volume you pick; pressed, they open Activity Monitor or Disk Utility).
+- **Bundled:** everything on a key is an extension, KeyCrate's own too, each a short Rust program in `Extensions/`: Apps (an app, file or folder, with its icon), Links, Audio (volume up and down as one slider, and mute), Keyboard Layout, Emoji (types an emoji or any text), and System Stats (CPU, memory and free space on the startup disk or a volume you pick; pressed, they open Activity Monitor or Disk Utility).
 - **Marketplace:** [keycrate-marketplace](https://github.com/sarensw/keycrate-marketplace) builds extensions from reviewed source, like Philips Hue. Settings → Extensions → Browse installs them, after you agree to what they connect to.
 - **Your own:** they go in `~/.config/keycrate/extensions/<id>/`.
 - **Building one:** the protocol, templates and test steps are in [`.claude/skills/keycrate-extension/SKILL.md`](.claude/skills/keycrate-extension/SKILL.md), also printed by `keycrate guide`. Claude Code picks it up in this repo, so you can ask it to "make a KeyCrate key that shows my battery". Other assistants can read the same file.

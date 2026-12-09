@@ -403,13 +403,13 @@ struct KeyCap: View {
             // Resolved first: /Applications/Safari.app is a link now, and a link's icon carries an alias arrow.
             return .app(NSWorkspace.shared.icon(forFile: url.resolvingSymlinksInPath().path))
         }
-        if action.action == .text, let text = action.target, text.count <= 2, action.symbol == nil {
-            return .glyph(text)
-        }
         if action.action == .level, action.symbol == nil, let mark = level?.symbol {
             return NSImage(systemSymbolName: mark, accessibilityDescription: nil) == nil ? .glyph(mark) : .symbol(mark)
         }
-        return .symbol(action.symbol ?? symbol(action))
+        let name = action.symbol ?? symbol(action)
+        // An SF Symbol's name is lowercase letters, digits and dots. Anything else, like an emoji, is drawn as it is.
+        let symbolName = name.contains(where: \.isLetter) && name.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == ".") }
+        return symbolName ? .symbol(name) : .glyph(name)
     }
 
     @ViewBuilder private func face(_ picture: Picture, style: KeyStyle) -> some View {
@@ -432,6 +432,7 @@ struct KeyCap: View {
         case .glyph(let text):
             VStack(spacing: unit * 0.04) {
                 Text(text).font(.system(size: unit * (action?.showTitle != false && title != nil ? 0.34 : 0.46)))
+                    .lineLimit(1).minimumScaleFactor(0.25).padding(.horizontal, 3) // ¯\_(ツ)_/¯ fits too
                 if action?.showTitle != false, let title {
                     Text(title)
                         .font(.system(size: unit * 0.15, weight: .semibold))
@@ -501,7 +502,6 @@ struct KeyCap: View {
         case .back: "arrow.left"
         case .nextLevel: "chevron.forward.2"
         case .previousLevel: "chevron.backward.2"
-        case .text: "text.cursor"
         }
     }
 
@@ -513,7 +513,6 @@ struct KeyCap: View {
         case .back: "Back"
         case .nextLevel: "Next"
         case .previousLevel: "Previous"
-        case .text: (action.target?.count ?? 0) > 2 ? action.target : nil
         }
     }
 }
@@ -585,7 +584,7 @@ struct KeyStyle {
         switch action.action {
         case .shell: "#2C2C2E"
         case .ext: "#7B3FC4"
-        case .level, .text: "#3A3A3C"
+        case .level: "#3A3A3C"
         case .goToFolder, .back, .nextLevel, .previousLevel: "#005BB5"
         }
     }

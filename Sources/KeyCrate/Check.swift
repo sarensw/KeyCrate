@@ -44,6 +44,7 @@ enum Check {
             replied = true
             if keys[message.key] == nil { problems.append("A line for key \"\(message.key)\", but no key with that name showed one of its actions") }
             if let open = message.open { print("          (KeyCrate would open \(open))") }
+            if let text = message.type { print("          (KeyCrate would type \(text))") }
         }
         // What the deck does: appear for each key, a tick every second, maybe a press, then EOF once the deck is gone.
         for (index, action) in ext.actions.enumerated() {
@@ -77,8 +78,8 @@ enum Check {
         if ext.name.isEmpty || ext.version.isEmpty { problems.append("name and version can't be empty") }
         if ext.actions.isEmpty { problems.append("actions is empty: an extension needs at least one action for a key") }
         if Set(ext.actions.map(\.id)).count != ext.actions.count { problems.append("two actions have the same id") }
-        for setting in ext.actions.flatMap({ $0.settings ?? [] }) where ![nil, "app", "input", "volume"].contains(setting.type) {
-            problems.append("setting \(setting.key): type \"\(setting.type ?? "")\" doesn't exist. Leave it out for a text field, or use \"app\", \"input\" or \"volume\".")
+        for setting in ext.actions.flatMap({ $0.settings ?? [] }) where ![nil, "app", "emoji", "input", "volume"].contains(setting.type) {
+            problems.append("setting \(setting.key): type \"\(setting.type ?? "")\" doesn't exist. Leave it out for a text field, or use \"app\", \"emoji\", \"input\" or \"volume\".")
         }
         for action in ext.actions where action.color.map({ $0.range(of: #"^#[0-9A-Fa-f]{6}$"#, options: .regularExpression) == nil }) == true {
             problems.append("action \(action.id): color \"\(action.color ?? "")\" should be like #1E7F3B")

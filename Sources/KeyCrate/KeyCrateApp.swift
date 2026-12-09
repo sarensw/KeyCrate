@@ -401,6 +401,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Actions.open(target, inBackground: holding != nil)
             if holding != nil { front = target }
         }
+        if let text = message.type { type(text, held: holding != nil) } // after a press, from KeyCrate's own (ExtensionHost checks)
         guard message.key.hasPrefix(id + "/") else { return } // its own keys only: a face id starts with the extension's id
         var face = store.faces[message.key] ?? Live()
         if let title = message.title { face.title = title }
@@ -465,7 +466,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             hide()
         }
-        if action.action == .text, let text = action.target { type(text, held: held) }
         Actions.run(action)
         log.info("action ran kind=\(action.action.rawValue, privacy: .public) held=\(held, privacy: .public) shelf=\(self.deck.showsShelf, privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public)")
     }
