@@ -11,10 +11,10 @@ struct InstalledPane: View {
                 ForEach(store.extensions.values.sorted { $0.name < $1.name }, id: \.id) { row($0) }
             } header: {
                 VStack(alignment: .leading, spacing: 22) {
-                    PageHeader(title: "Extensions", subtitle: "Everything a key can do comes from an extension, KeyCrate's own too.") {
+                    PageHeader(title: "Installed", subtitle: "Everything a key can do comes from an extension, KeyCrate's own too.") {
                         Tile(symbol: "puzzlepiece.extension.fill", color: .green, size: 48)
                     }
-                    Text("Installed")
+                    Text("^[\(store.extensions.count) extension](inflect: true)")
                 }
             } footer: {
                 Text("Extensions are WebAssembly, KeyCrate's own too. They run sealed off inside KeyCrate while the deck is open, and for a moment when it changes, so their keys are ready. They open things or change the volume only when you press one of their keys, and connect only to what you agreed to when you installed them.")
@@ -34,7 +34,7 @@ struct InstalledPane: View {
     private func row(_ ext: Extension) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Tile(symbol: ext.actions.first?.symbol ?? "puzzlepiece.extension.fill",
-                 color: ext.actions.first?.color.flatMap(Color.init(hex:)) ?? .accentColor, size: 34)
+                 color: ext.actions.first?.color.flatMap(Color.init(hex:)) ?? DeckPage.color(.ext), size: 34)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(ext.name).fontWeight(.medium)
@@ -97,8 +97,10 @@ struct BrowsePane: View {
                     }
                 }
             }
-            .padding(24)
-            .frame(maxWidth: 880)
+            .padding(.horizontal, 24)
+            .padding(.top, 20)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 732) // Installed's grouped form is 704 wide: switching between the two keeps the header in place
             .frame(maxWidth: .infinity)
         }
         .task { await load() }

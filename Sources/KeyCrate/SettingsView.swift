@@ -317,7 +317,7 @@ private struct GeneralPane: View {
                 LoginItemToggle()
             } header: {
                 VStack(alignment: .leading, spacing: 22) {
-                    PageHeader(title: "KeyCrate", subtitle: "Press \(HotkeyRecorder.display(store.config.hotkey)), then a key. Apps, links, emoji and more, each one key away.") {
+                    PageHeader(title: "General", subtitle: "Press \(HotkeyRecorder.display(store.config.hotkey)), then a key. Apps, links, emoji and more, each one key away.") {
                         Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                     }
                     Text("Opening the deck")

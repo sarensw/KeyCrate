@@ -18,6 +18,7 @@ struct DeckPage: View {
     @State private var levelID: String?      // the level being edited; nil = the main one
     @State private var deckSettings = false  // the deck's look and where it shows up, in a popover
     @State private var levelSettings = false // the level's name and shortcut, in a popover
+    @State private var removingLevel = false // asks first: a level's keys go with it
 
     enum Tab: String, CaseIterable {
         case keys, layout
@@ -61,6 +62,15 @@ struct DeckPage: View {
                     selected = found.first
                     group = Set(found.dropFirst())
                 }
+                // dev: `--popover deck` or `--popover level` opens that popover, once the toolbar is up
+                if let i = CommandLine.arguments.firstIndex(of: "--popover"), let which = CommandLine.arguments.dropFirst(i + 1).first {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { deckSettings = which == "deck"; levelSettings = which == "level" }
+                }
+            }
+            .confirmationDialog("Remove the level \u{201C}\(levelIndex.map { store.config.levels[$0].name } ?? "")\u{201D}?", isPresented: $removingLevel) {
+                Button("Remove Level", role: .destructive, action: removeLevel)
+            } message: {
+                Text("Its keys go with it, and keys that open it lose that action.")
             }
             .onChange(of: id) { selected = nil; group = [] }
             .onChange(of: tab) { group = [] } // sets are for looks, on Keys
@@ -104,7 +114,7 @@ struct DeckPage: View {
             Button("Export…", systemImage: "square.and.arrow.up", action: export)
             if store.isOwn(id) {
                 Divider()
-                Button("Delete Deck", systemImage: "trash", role: .destructive) {
+                Button("Move Deck to Trash", systemImage: "trash", role: .destructive) { // its layout file: you can get it back from there
                     store.removeDeck(id)
                     open(nil)
                 }
@@ -166,12 +176,12 @@ struct DeckPage: View {
     /// The deck as big as fits, in the middle. A click next to it selects nothing.
     private func canvas(_ layout: Layout) -> some View {
         GeometryReader { geo in
-            map(layout, fitting: CGSize(width: geo.size.width - 48, height: geo.size.height - 36), editing: tab == .layout)
-                .frame(width: geo.size.width, height: geo.size.height)
+            ZStack {
+                Rectangle().fill(.quaternary.opacity(0.35))
+                    .onTapGesture { selected = nil; group = [] }
+                map(layout, fitting: CGSize(width: geo.size.width - 48, height: geo.size.height - 36), editing: tab == .layout)
+            }
         }
-        .background(.quaternary.opacity(0.35))
-        .contentShape(Rectangle())
-        .onTapGesture { selected = nil; group = [] }
     }
 
     /// The deck as big as it fits, up to a bit over its real size. On Layout, your own deck's keys move and resize.
@@ -259,7 +269,7 @@ struct DeckPage: View {
 
     private func library(_ layout: Layout) -> some View {
         let current = currentItem(layout)
-        return ScrollView {
+        return ScrollViewReader { proxy in ScrollView {
             VStack(alignment: .leading, spacing: 1) {
                 ForEach(paletteGroups, id: \.title) { section in
                     Text(section.title)
@@ -279,13 +289,23 @@ struct DeckPage: View {
                         .background(item.id == current ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                         .contentShape(Rectangle())
                         .onTapGesture { assign(item.id) }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { assign(item.id) }
                         .draggable(item.id)
                         .help(selected == nil ? "Drag it onto a key" : "Click to put it on the selected key, or drag it onto any key")
+                        .id(item.id)
                     }
                 }
             }
             .padding(.horizontal, 8)
             .padding(.bottom, 10)
+        }
+        // The selected key's action comes into view, on another key or level too. One you click is in view already: no jump.
+        .onChange(of: current, initial: true) {
+            guard let current else { return }
+            DispatchQueue.main.async { proxy.scrollTo(current) } // after layout: on the first pass there's nothing to scroll yet
+        }
         }
     }
 
@@ -295,19 +315,20 @@ struct DeckPage: View {
     private var paletteGroups: [(title: String, items: [PaletteItem])] {
         var groups: [(title: String, items: [PaletteItem])] = store.extensions.values.sorted { $0.name < $1.name }.map { ext in
             (title: ext.name, items: ext.actions.map { action -> PaletteItem in
-                ("extension:\(ext.id)/\(action.id)", action.name, action.symbol ?? "puzzlepiece.extension", action.color.flatMap(Color.init(hex:)) ?? .accentColor)
+                ("extension:\(ext.id)/\(action.id)", action.name, action.symbol ?? "puzzlepiece.extension", action.color.flatMap(Color.init(hex:)) ?? Self.color(.ext))
             })
         }
-        groups.append((title: "KeyCrate", items: [(KeyAction.Kind.goToFolder.rawValue, KeyAction.Kind.goToFolder.title, "arrow.forward.folder", .blue),
-                                                  (KeyAction.Kind.shell.rawValue, KeyAction.Kind.shell.title, "terminal", .gray)]))
-        var levels: [PaletteItem] = store.config.levels.map { ("level:\($0.id)", "Open \($0.name)", "square.stack.3d.up", .purple) }
-        if levelID != nil { levels.append(("back", "Back", "arrow.left", .purple)) }
-        if !store.config.levels.isEmpty {
-            levels += [("nextLevel", "Next level", "chevron.forward.2", .purple), ("previousLevel", "Previous level", "chevron.backward.2", .purple)]
-        }
+        func item(_ kind: KeyAction.Kind, _ symbol: String) -> PaletteItem { (kind.rawValue, kind.title, symbol, Self.color(kind)) }
+        groups.append((title: "KeyCrate", items: [item(.goToFolder, "arrow.forward.folder"), item(.shell, "terminal")]))
+        var levels: [PaletteItem] = store.config.levels.map { ("level:\($0.id)", "Open \($0.name)", "square.stack.3d.up", Self.color(.level)) }
+        if levelID != nil { levels.append(item(.back, "arrow.left")) }
+        if !store.config.levels.isEmpty { levels += [item(.nextLevel, "chevron.forward.2"), item(.previousLevel, "chevron.backward.2")] }
         if !levels.isEmpty { groups.append((title: "Levels", items: levels)) }
         return groups
     }
+
+    /// A kind's color on the deck, until you pick your own.
+    static func color(_ kind: KeyAction.Kind) -> Color { Color(hex: KeyStyle.defaultColor(KeyAction(action: kind))) ?? .gray }
 
     /// The selected key's action, as its item in the list.
     private func currentItem(_ layout: Layout) -> String? {
@@ -511,7 +532,7 @@ struct DeckPage: View {
     /// Yours to change: same keys and settings, saved as a free layout.
     private func copyDeck(_ file: Layout) {
         var copy = file
-        copy.name = "My " + file.name
+        copy.name = store.isOwn(id) ? file.name + " Copy" : "My " + file.name
         copy.type = nil
         copy.author = nil
         let new = store.addDeck(copy.normalized())
@@ -542,12 +563,11 @@ struct DeckPage: View {
             Button("Add Level", systemImage: "plus", action: addLevel)
                 .labelStyle(.iconOnly)
                 .help("Add Level")
-            if levelIndex != nil {
-                Button("Level Settings", systemImage: "ellipsis") { levelSettings.toggle() }
-                    .labelStyle(.iconOnly)
-                    .help("This level's name and shortcut")
-                    .popover(isPresented: $levelSettings, arrowEdge: .bottom) { levelForm.frame(width: 400) }
-            }
+            Button("Level Settings", systemImage: "ellipsis") { levelSettings.toggle() }
+                .labelStyle(.iconOnly)
+                .help(levelIndex == nil ? "Main has no settings of its own" : "This level's name and shortcut")
+                .disabled(levelIndex == nil) // stays, so the levels don't shift when you go back to Main
+                .popover(isPresented: $levelSettings, arrowEdge: .bottom) { levelForm.frame(width: 400) }
         }
     }
 
@@ -581,22 +601,27 @@ struct DeckPage: View {
                     .pickerStyle(.segmented)
                 }
                 Section {
-                    Button("Remove Level", role: .destructive) {
+                    Button("Remove Level…", role: .destructive) {
                         levelSettings = false
-                        let removed = store.config.levels.remove(at: i)
-                        // No key opens it any more, on Main or another level, and its shortcut goes too.
-                        for (label, action) in store.config.keys where action.action == .level && action.target == removed.id { store.config.keys[label] = nil }
-                        for l in store.config.levels.indices {
-                            for (label, action) in store.config.levels[l].keys where action.action == .level && action.target == removed.id {
-                                store.config.levels[l].keys[label] = nil
-                            }
-                        }
-                        levelID = nil
-                        hotkeyChanged()
+                        removingLevel = true
                     }
                 }
             }
         }
+    }
+
+    private func removeLevel() {
+        guard let i = levelIndex else { return }
+        let removed = store.config.levels.remove(at: i)
+        // No key opens it any more, on Main or another level, and its shortcut goes too.
+        for (label, action) in store.config.keys where action.action == .level && action.target == removed.id { store.config.keys[label] = nil }
+        for l in store.config.levels.indices {
+            for (label, action) in store.config.levels[l].keys where action.action == .level && action.target == removed.id {
+                store.config.levels[l].keys[label] = nil
+            }
+        }
+        levelID = nil
+        hotkeyChanged()
     }
 
     private func hiddenBinding(_ label: String) -> Binding<Bool> {
@@ -657,7 +682,7 @@ private struct KeyEditor: View {
         if wide {
             HStack(spacing: 0) {
                 panel { keySection }
-                if action != nil { panel { lookSection } }
+                panel { lookSection }
             }
         } else {
             panel {
@@ -677,8 +702,14 @@ private struct KeyEditor: View {
                             }
                         }
                         Section("KeyCrate") {
-                            ForEach(KeyAction.Kind.allCases.filter { $0 != .ext }, id: \.self) { Text($0.title).tag(String?.some($0.rawValue)) }
+                            ForEach([KeyAction.Kind.goToFolder, .shell], id: \.self) { Text($0.title).tag(String?.some($0.rawValue)) }
                         }
+                        Section("Levels") {
+                            ForEach([KeyAction.Kind.level, .back, .nextLevel, .previousLevel], id: \.self) { Text($0.title).tag(String?.some($0.rawValue)) }
+                        }
+                    }
+                    if action == nil {
+                        Text("Or click an action in the list on the left.").font(.caption).foregroundStyle(.secondary)
                     }
                     switch action?.action {
                     case .goToFolder:
@@ -738,7 +769,18 @@ private struct KeyEditor: View {
                 }
     }
 
-    private var lookSection: some View {
+    /// The look comes with the action: without one, the column says so.
+    @ViewBuilder private var lookSection: some View {
+        if action == nil {
+            Section("Look") {
+                Text("A key gets its look with its action.").foregroundStyle(.secondary)
+            }
+        } else {
+            lookControls
+        }
+    }
+
+    private var lookControls: some View {
                     Section("Look") {
                         Picker("Icon", selection: icon) {
                             if opensApp { Text("App icon").tag(KeyIcon.app) }
@@ -863,7 +905,7 @@ private struct ColorRow: View {
                         Button { hex = preset.hex } label: {
                             Circle()
                                 .fill(Color(hex: preset.hex)!)
-                                .overlay(Circle().strokeBorder(Color.black.opacity(0.15)))
+                                .overlay(Circle().strokeBorder(Color.primary.opacity(0.25))) // an edge on light and dark panels
                                 .overlay { if hex == preset.hex { Circle().strokeBorder(Color.accentColor, lineWidth: 2).padding(-3) } }
                                 .frame(width: 18, height: 18)
                         }

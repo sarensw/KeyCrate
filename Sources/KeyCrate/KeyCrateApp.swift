@@ -119,6 +119,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                                 object: nil, suspensionBehavior: .deliverImmediately)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        // dev: `--dark` for screenshots of Settings in dark mode, without changing the Mac's appearance
+        if CommandLine.arguments.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
         ready() // the first ⌘Space shouldn't pay for SwiftUI's first layout either
         log.info("launched")
         // dev: open without the hotkey; `--show 0.5` half a second later, like a ⌘Space; `--level level-2` on a level

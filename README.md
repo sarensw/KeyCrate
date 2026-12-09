@@ -58,7 +58,7 @@ In `config.json`:
 
 Settings opens on the deck of the keyboard you type on, like a keyboard configurator: the deck as big as the window allows, and under it a panel that keeps its height, so the deck never moves. A rail on the left switches to Extensions and to Settings (General and Keyboards). In the toolbar:
 
-- **The deck menu:** every deck, and New Deck…, Copy Deck, Export… and, for your own decks, Delete Deck.
+- **The deck menu:** every deck, and New Deck…, Copy Deck, Export… and, for your own decks, Move Deck to Trash (you can get it back from the Trash).
 - **Keys:** pick Main or a level; a level's name and shortcut are behind the … next to it. Click a key, then an action in the panel's list, or drag an action onto any key. The panel shows the key's action and look. Drag a key onto another to move its action there; if that one has an action too, they trade places. ⌘-click several keys to give them one look or color together.
 - **Layout:** hide keys you don't use, or, on your own decks, move, resize, add and remove keys.
 - **The slider button:** the deck's look, appearance, key labels, and where on the screen it shows up.
