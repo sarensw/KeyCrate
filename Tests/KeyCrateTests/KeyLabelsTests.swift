@@ -1,3 +1,4 @@
+import Carbon
 import Testing
 @testable import KeyCrate
 
@@ -35,6 +36,18 @@ func jisKeyboardsTypeOtherLegends() {
 func labelsFollowTheInputSource() {
     #expect(!KeyLabels.labels(keyboard: .ansi).isEmpty) // the layout in use
     #expect(KeyLabels.labels(inputSourceID: "com.example.none", keyboard: .ansi).isEmpty)
+}
+
+@Test(installed("com.apple.keylayout.Russian")) @MainActor
+func withoutLatinLettersTheDeckKeepsTheLatinLegends() throws {
+    // Hiragana, Russian, Greek: your keys are named by Latin legends, so the deck takes those of the Latin layout (#77).
+    let source = { (id: String) in
+        (TISCreateInputSourceList([kTISPropertyInputSourceID as String: id] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource])?.first
+    }
+    let (russian, germanLayout, usLayout) = (try #require(source("com.apple.keylayout.Russian")), try #require(source(german)), try #require(source(us)))
+    #expect(!KeyLabels.latin(russian) && KeyLabels.latin(germanLayout) && KeyLabels.latin(usLayout))
+    if let hiragana = source("com.apple.inputmethod.Kotoeri.KanaTyping.Japanese") { #expect(!KeyLabels.latin(hiragana)) }
+    #expect(KeyLabels.labels(keyboard: .ansi)[12]?.allSatisfy(\.isASCII) == true, "Q's key, in the layout the deck uses now")
 }
 
 @Test func keyboardShapesRoundTrip() {
