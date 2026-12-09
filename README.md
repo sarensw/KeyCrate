@@ -56,11 +56,12 @@ In `config.json`:
 - `"appearance"`: `"system"` (default), `"dark"` or `"light"`.
 - `"decks"`: per keyboard, a different `look` or `appearance`, and `hidden` keys taken off the deck, for example `{"dygma-raise": {"appearance": "light", "hidden": ["fn", "☰"]}}`.
 
-In Settings, each deck's page has three tabs:
+Settings opens on the deck of the keyboard you type on, like a keyboard configurator: the deck as big as the window allows, and under it a panel that keeps its height, so the deck never moves. A rail on the left switches to Extensions and to Settings (General and Keyboards). In the toolbar:
 
-- **Keys:** the deck as wide as the page. Click a key to give it an action and a look, in the editor below the deck. Drag a key onto another to move its action there; if that one has an action too, they trade places. ⌘-click several keys to give them one look or color together.
+- **The deck menu:** every deck, and New Deck…, Copy Deck, Export… and, for your own decks, Delete Deck.
+- **Keys:** pick Main or a level; a level's name and shortcut are behind the … next to it. Click a key, then an action in the panel's list, or drag an action onto any key. The panel shows the key's action and look. Drag a key onto another to move its action there; if that one has an action too, they trade places. ⌘-click several keys to give them one look or color together.
 - **Layout:** hide keys you don't use, or, on your own decks, move, resize, add and remove keys.
-- **General:** the deck's look, appearance, key labels, and where on the screen it shows up.
+- **The slider button:** the deck's look, appearance, key labels, and where on the screen it shows up.
 
 When you change a look, appearance or the key size, a real deck shows it at the bottom of the screen for a few seconds, as 9 × 4 of your own keys. Show on Screen shows it again.
 
@@ -74,7 +75,7 @@ Per key, next to its action:
 
 ## Your own decks
 
-Settings → New Deck… starts from a blank grid or from a copy of any deck. A deck that ships with KeyCrate has Copy Deck on its Layout tab.
+New Deck… in the deck menu starts from a blank grid or from a copy of any deck. A deck that ships with KeyCrate has Copy Deck in that menu and on its Layout tab.
 
 - **Keys sit where they sit on your keyboard:** a 3 × 3 grid is Q W E, A S D, Z X C, and a fourth row starts at 1. Keys past the rows take the next free one from 1–0, Q–P, A–L, Z–/.
 - **Editing:** on the Layout tab, drag a key to move it, or its corner to resize it. Snap to the grid, to ¼ key, or not at all.

@@ -3,27 +3,39 @@ import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Settings: General, which deck each keyboard shows, one page per deck, and extensions.
-/// Every change saves immediately.
+/// KeyCrate's window, a keyboard configurator: the deck of the keyboard you type on first, then extensions and settings,
+/// on a rail like Bazecor's. Every change saves immediately.
 struct SettingsView: View {
     @Bindable var store: Store
     let preview: (String?) -> Void   // show a real 9 × 4 deck as a deck has it, or as General has it (nil), for a few seconds
     let hotkeyChanged: () -> Void
-    @State private var page: Page? = Page.launch
+    @State private var page = Page.launch.page
+    @State private var deckID = Page.launch.deck   // nil: the deck your keyboard shows
     @State private var newDeck = false
 
     enum Page: Hashable {
-        case general, keyboards, deck(String), installed, browse
+        case decks, installed, browse, general, keyboards
 
-        /// dev: `--settings keyboards` or `--settings deck:dygma-raise` opens Settings on that page.
-        static var launch: Page {
+        var title: String {
+            switch self {
+            case .decks: "Decks"
+            case .installed: "Installed"
+            case .browse: "Browse"
+            case .general: "General"
+            case .keyboards: "Keyboards"
+            }
+        }
+
+        /// dev: `--settings keyboards` or `--settings deck:dygma-raise` opens on that page.
+        static var launch: (page: Page, deck: String?) {
             let args = CommandLine.arguments
-            guard let i = args.firstIndex(of: "--settings"), let spec = args.dropFirst(i + 1).first, !spec.hasPrefix("--") else { return .general }
+            guard let i = args.firstIndex(of: "--settings"), let spec = args.dropFirst(i + 1).first, !spec.hasPrefix("--") else { return (.decks, nil) }
             switch spec {
-            case "keyboards": return .keyboards
-            case "installed": return .installed
-            case "browse": return .browse
-            default: return spec.hasPrefix("deck:") ? .deck(String(spec.dropFirst(5))) : .general
+            case "general": return (.general, nil)
+            case "keyboards": return (.keyboards, nil)
+            case "installed": return (.installed, nil)
+            case "browse": return (.browse, nil)
+            default: return (.decks, spec.hasPrefix("deck:") ? String(spec.dropFirst(5)) : nil)
             }
         }
     }
@@ -34,40 +46,83 @@ struct SettingsView: View {
             ContentUnavailableView("config.json has an error", systemImage: "exclamationmark.triangle", description: Text(error))
                 .frame(width: 520, height: 320)
         } else {
-            NavigationSplitView {
-                List(selection: $page) {
-                    Label { Text("General") } icon: { Tile(symbol: "gearshape.fill", color: .gray) }.tag(Page.general)
-                    Label { Text("Keyboards") } icon: { Tile(symbol: "keyboard.fill", color: .blue) }.tag(Page.keyboards)
-                    Section("Decks") {
-                        ForEach(store.deckIDs, id: \.self) { id in
-                            Label { Text(store.name(id)) } icon: { Tile(symbol: store.symbol(id), color: .indigo) }
-                                .tag(Page.deck(id))
-                        }
-                        Button { newDeck = true } label: {
-                            Label { Text("New Deck…") } icon: { Tile(symbol: "plus", color: .gray.opacity(0.55)) }
-                        }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
-                    }
-                    Section("Extensions") {
-                        Label { Text("Installed") } icon: { Tile(symbol: "puzzlepiece.extension.fill", color: .green) }.tag(Page.installed)
-                        Label { Text("Browse") } icon: { Tile(symbol: "bag.fill", color: .orange) }.tag(Page.browse)
-                    }
-                }
-                .navigationSplitViewColumnWidth(min: 180, ideal: 210)
-            } detail: {
-                switch page ?? .general {
-                case .general: GeneralPane(store: store, preview: preview, hotkeyChanged: hotkeyChanged)
-                case .keyboards: KeyboardsPane(store: store)
-                case .deck(let id): DeckPage(store: store, id: id, preview: preview, hotkeyChanged: hotkeyChanged) { page = $0.map(Page.deck) ?? .general }
-                case .installed: InstalledPane(store: store)
-                case .browse: BrowsePane(store: store)
-                }
+            // ponytail: a rail of our own, not NavigationSplitView's sidebar, which won't go narrower than 144 pt.
+            HStack(spacing: 0) {
+                rail
+                    .frame(width: 84)
+                    .background { Rectangle().fill(.quaternary.opacity(0.5)).ignoresSafeArea() }
+                Divider().ignoresSafeArea()
+                detail
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .onChange(of: store.config) { store.save() }
             .sheet(isPresented: $newDeck) {
-                NewDeckSheet(store: store) { page = .deck($0) }
+                NewDeckSheet(store: store) { deckID = $0; page = .decks }
             }
         }
+    }
+
+    /// Decks first, extensions next, settings at the bottom.
+    private var rail: some View {
+        VStack(spacing: 8) {
+            railButton("Decks", symbol: "keyboard", on: page == .decks) { page = .decks }
+            railButton("Extensions", symbol: "puzzlepiece.extension", on: [.installed, .browse].contains(page)) { page = .installed }
+            Spacer()
+            railButton("Settings", symbol: "gearshape", on: [.general, .keyboards].contains(page)) { page = .general }
+        }
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func railButton(_ title: String, symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .medium))
+                    .frame(width: 48, height: 34)
+                    .background(on ? Color.accentColor.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Text(title).font(.system(size: 10, weight: .medium))
+            }
+            .foregroundStyle(on ? Color.accentColor : .secondary)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// The deck you picked, else the one your keyboard shows.
+    private var shownDeck: String? {
+        let typing = store.config.deckShown(on: store.config.keyboard(typing: KeyboardType.current, types: store.layouts.compactMapValues(\.type)))
+        return [deckID, typing].compactMap { $0 }.first { store.layouts[$0] != nil } ?? store.deckIDs.first
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch page {
+        case .decks:
+            if let id = shownDeck {
+                DeckPage(store: store, id: id, preview: preview, hotkeyChanged: hotkeyChanged, open: { deckID = $0 }, newDeck: { newDeck = true })
+            }
+        case .installed, .browse:
+            Group {
+                if page == .installed { InstalledPane(store: store) } else { BrowsePane(store: store) }
+            }
+            .toolbar { ToolbarItem(placement: .principal) { tabs(.installed, .browse) } }
+        case .general, .keyboards:
+            Group {
+                if page == .general { GeneralPane(store: store, preview: preview, hotkeyChanged: hotkeyChanged) } else { KeyboardsPane(store: store) }
+            }
+            .toolbar { ToolbarItem(placement: .principal) { tabs(.general, .keyboards) } }
+        }
+    }
+
+    private func tabs(_ pages: Page...) -> some View {
+        Picker("Show", selection: $page) {
+            ForEach(pages, id: \.self) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
     }
 }
 

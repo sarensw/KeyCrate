@@ -527,12 +527,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settings == nil {
             let view = SettingsView(store: store, preview: { [weak self] in self?.preview($0) },
                                     hotkeyChanged: { [weak self] in self?.registerHotkey() })
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = "KeyCrate Settings"
+            let hosting = NSHostingController(rootView: view)
+            hosting.sceneBridgingOptions = [.toolbars] // the deck picker, levels and tabs sit in the title bar
+            let window = NSWindow(contentViewController: hosting)
+            window.title = "KeyCrate"
+            window.titleVisibility = .hidden
             window.isReleasedWhenClosed = false
-            window.styleMask.insert(.resizable)
-            window.contentMinSize = NSSize(width: 720, height: 480) // small screens, like a test VM's: every page scrolls
-            window.setContentSize(NSSize(width: 1060, height: 760))
+            window.styleMask.insert([.resizable, .fullSizeContentView])
+            window.toolbarStyle = .unified
+            window.contentMinSize = NSSize(width: 760, height: 560) // small screens, like a test VM's
+            window.setContentSize(NSSize(width: 1100, height: 800))
             // dev: `--settings-size 1200x1400` for screenshots of whole pages
             if let i = CommandLine.arguments.firstIndex(of: "--settings-size"),
                let size = CommandLine.arguments.dropFirst(i + 1).first?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
@@ -547,7 +551,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // A regular app while Settings is open: Dock icon, ⌘Tab, and the Edit menu text fields need for ⌘C/⌘V.
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true) // macOS refuses a plain activate() after ⌘, in the deck: Settings came up behind
+        // macOS refuses a plain activate() after ⌘, in the deck: Settings came up behind.
+        // dev: screenshots (`--settings-size`) stay behind your windows and leave your typing where it is.
+        if !CommandLine.arguments.contains("--settings-size") { NSApp.activate(ignoringOtherApps: true) }
         settings?.makeKeyAndOrderFront(nil)
     }
 }
