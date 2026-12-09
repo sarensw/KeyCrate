@@ -37,10 +37,20 @@ enum KeyboardShape: String, CaseIterable {
 /// Main actor: HIToolbox aborts an app that calls Text Input Sources from two threads.
 @MainActor enum KeyLabels {
     /// The keyboard layout in use. With an input method selected (Japanese, Pinyin), the layout it types with.
+    /// While you type without Latin letters (Hiragana, Russian, Greek), the Latin layout macOS types ASCII with:
+    /// keys are named by their legends, and with kana legends none of your keys would show.
     static var currentInputSourceID: String {
-        let source = TISCopyCurrentKeyboardLayoutInputSource().takeRetainedValue()
+        let source = latin(TISCopyCurrentKeyboardInputSource().takeRetainedValue())
+            ? TISCopyCurrentKeyboardLayoutInputSource().takeRetainedValue()
+            : TISCopyCurrentASCIICapableKeyboardLayoutInputSource().takeRetainedValue()
         guard let id = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else { return "" }
         return Unmanaged<CFString>.fromOpaque(id).takeUnretainedValue() as String
+    }
+
+    /// Whether it types Latin letters (macOS: "ASCII-capable").
+    static func latin(_ source: TISInputSource) -> Bool {
+        TISGetInputSourceProperty(source, kTISPropertyInputSourceIsASCIICapable)
+            .map { CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque($0).takeUnretainedValue()) } ?? false
     }
 
     /// Legends by virtual key code: what each key types without modifiers, letters capitalized. Keys that type
