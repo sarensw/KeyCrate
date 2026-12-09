@@ -6,8 +6,10 @@ A keyboard-shaped "virtual Stream Deck". Press the hotkey and the keyboard you'r
 
 ```sh
 ./build.sh run   # builds build/KeyCrate.app and (re)launches it (menu bar only, no Dock icon)
-swift test       # checks the layout/config data, keyboard detection and the slider math
+swift test       # checks the layout/config data, keyboard detection, the slider math and the extension host
 ```
+
+Building needs Xcode 26, XcodeGen (`brew install xcodegen`) and Rust for the bundled extensions ([rustup.rs](https://rustup.rs), then `rustup target add wasm32-wasip1`).
 
 Only typing text and Go to Folder need a permission, Accessibility access. The hotkey uses Carbon `RegisterEventHotKey`, volume uses CoreAudio, layout switching uses Text Input Sources, and keyboard detection uses the keyboard type of the last key event.
 
@@ -107,20 +109,23 @@ $KC set o system-stats/cpu --title CPU         # an extension action
 $KC set f open /System/Library/CoreServices/Finder.app
 $KC set q text 🎉 --level level-2
 $KC clear g
-$KC search lights && $KC install smart-lights  # installing waits for your OK in KeyCrate
+$KC search hue && $KC install app.keycrate.hue  # installing waits for your OK in KeyCrate
+$KC guide                                      # how to build an extension, for your AI assistant
+$KC check path/to/extension --press toggle     # runs an extension like the deck does and says what's wrong
 ```
 
 Settings → General → AI assistants adds the KeyCrate skill to Claude Code (`~/.claude/skills/keycrate`). Then you can ask it to "put CPU on O". It changes keys with this command, and it installs an extension only after you click Install in KeyCrate.
 
 ## Extensions
 
-An extension is a small native program (Swift recommended) with a `manifest.json`:
-- KeyCrate starts it only while the deck is open and talks to it in JSON lines over stdin/stdout. A closed deck means zero extension processes.
-- Extensions are signed into the App Sandbox. They can still put live content on keys (title, SF Symbol, meter) and ask KeyCrate to open apps or URLs.
-- **Bundled:** `Extensions/system-stats`, which shows CPU on O and memory on L and opens Activity Monitor when pressed. Its Free space action shows what's left on the startup disk or a volume you pick, and opens Disk Utility.
-- **Your own:** they go in `~/.config/keycrate/extensions/<name>/`.
-- **Building one:** the spec, template and build/sign/test steps are a Claude Code skill in [`.claude/skills/keycrate-extension/SKILL.md`](.claude/skills/keycrate-extension/SKILL.md). Claude Code picks it up in this repo, so you can ask it to "make a KeyCrate key that shows my battery".
-- **Publishing and selling:** see [docs/marketplace.md](docs/marketplace.md).
+An extension is a small WebAssembly program (WASI 0.1, so Rust, Go, C, Zig…) with a `manifest.json`:
+- KeyCrate runs it inside its own process with [WasmKit](https://github.com/swiftwasm/WasmKit), only while the deck is open, and talks to it in JSON lines over stdin/stdout. A closed deck means no extension runs.
+- It puts live content on keys (title, SF Symbol, meter), and asks KeyCrate for the rest: CPU, memory and disk numbers, HTTP to the hosts its manifest lists, opening an app or URL. It sees no files but its own `/data` folder.
+- **Bundled:** `Extensions/system-stats` (Rust), which shows CPU on O and memory on L and opens Activity Monitor when pressed. Its Free space action shows what's left on the startup disk or a volume you pick, and opens Disk Utility.
+- **Marketplace:** [keycrate-marketplace](https://github.com/sarensw/keycrate-marketplace) builds extensions from reviewed source, like Philips Hue. Settings → Extensions → Browse installs them, after you agree to what they connect to.
+- **Your own:** they go in `~/.config/keycrate/extensions/<id>/`.
+- **Building one:** the protocol, templates and test steps are in [`.claude/skills/keycrate-extension/SKILL.md`](.claude/skills/keycrate-extension/SKILL.md), also printed by `keycrate guide`. Claude Code picks it up in this repo, so you can ask it to "make a KeyCrate key that shows my battery". Other assistants can read the same file.
+- **Plans for publishing and selling:** see [docs/marketplace.md](docs/marketplace.md).
 
 ## Keyboards: `layouts/<name>.json`
 

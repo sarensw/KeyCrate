@@ -5,6 +5,7 @@ import Foundation
 import class SwiftUI.NSHostingView
 import struct SwiftUI.Color
 import Testing
+import WAT
 @testable import KeyCrate
 
 private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../Resources").standardized
@@ -89,14 +90,74 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(message.key == "o" && message.level == 0.5 && message.title == nil)
 }
 
+@Test func extensionsReachOnlyTheHostsTheirManifestLists() {
+    let hue = ["local", "discovery.meethue.com"]
+    #expect(HTTP.allows(URL(string: "http://192.168.1.20/api/x/lights")!, hue))
+    #expect(HTTP.allows(URL(string: "http://10.0.0.4/")!, hue) && HTTP.allows(URL(string: "http://hue-bridge.local/")!, hue))
+    #expect(HTTP.allows(URL(string: "https://discovery.meethue.com/")!, hue))
+    #expect(!HTTP.allows(URL(string: "https://evil.example/?k=1")!, hue))
+    #expect(!HTTP.allows(URL(string: "http://127.0.0.1:8080/")!, hue), "this Mac itself isn't its local network")
+    #expect(!HTTP.allows(URL(string: "http://192.168.1.20.nip.io/")!, hue), "a name that looks like an address")
+    #expect(!HTTP.allows(URL(string: "file:///etc/passwd")!, hue))
+    #expect(HTTP.allows(URL(string: "https://api.github.com/")!, ["*.github.com"]))
+    #expect(!HTTP.allows(URL(string: "https://notgithub.com/")!, ["*.github.com"]))
+}
+
+/// A WebAssembly extension that writes back what it reads, or, with `spin`, never reads at all.
+@MainActor private func runEcho(spin: Bool = false) async throws -> (messages: [ExtensionMessage], trace: [String]) {
+    let echo = """
+        (module
+          (import "wasi_snapshot_preview1" "fd_read" (func $read (param i32 i32 i32 i32) (result i32)))
+          (import "wasi_snapshot_preview1" "fd_write" (func $write (param i32 i32 i32 i32) (result i32)))
+          (memory (export "memory") 1)
+          (func (export "_start")
+            \(spin ? "(loop $spin (br $spin))" : "")
+            (loop $again
+              (i32.store (i32.const 0) (i32.const 16))
+              (i32.store (i32.const 4) (i32.const 1024))
+              (if (call $read (i32.const 0) (i32.const 0) (i32.const 1) (i32.const 8)) (then (return)))
+              (if (i32.eqz (i32.load (i32.const 8))) (then (return)))
+              (i32.store (i32.const 4) (i32.load (i32.const 8)))
+              (drop (call $write (i32.const 1) (i32.const 0) (i32.const 1) (i32.const 12)))
+              (br $again))))
+        """
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data(try wat2wasm(echo)).write(to: folder.appending(path: "plugin.wasm"))
+    let ext = Extension(id: "com.example.echo", name: "Echo", version: "1", actions: [], folder: folder)
+    let host = ExtensionHost()
+    var messages: [ExtensionMessage] = [], trace: [String] = []
+    host.onMessage = { messages.append($0) }
+    host.trace = { trace.append($0) }
+    host.send(ext, ["event": "appear", "key": "a", "action": "echo", "settings": [:]])
+    for _ in 0..<50 where messages.isEmpty && !spin { try await Task.sleep(for: .milliseconds(20)) }
+    host.stopAll()
+    for _ in 0..<250 where !trace.contains("-- exited") { try await Task.sleep(for: .milliseconds(20)) }
+    return (messages, trace)
+}
+
+@MainActor @Test func extensionsRunAsWebAssemblyUntilStdinCloses() async throws {
+    let (messages, trace) = try await runEcho()
+    #expect(messages.first?.key == "a", "the line it wrote came back as a key update")
+    #expect(trace.contains("-> EOF") && trace.last == "-- exited", "\(trace)")
+}
+
+@MainActor @Test func anExtensionThatNeverEndsIsStopped() async throws {
+    let (_, trace) = try await runEcho(spin: true)
+    #expect(trace.contains("!! still running 2 s after EOF: stopped"), "\(trace)")
+    #expect(trace.last == "-- exited", "it stopped after EOF, in its loop")
+}
+
 @Test func installsOnlyAVerifiedPackage() async throws {
     let fm = FileManager.default
     let root = fm.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? fm.removeItem(at: root) }
     let package = root.appending(path: "package/demo")
     try fm.createDirectory(at: package, withIntermediateDirectories: true)
-    try Data(#"{"id":"com.example.demo","name":"Demo","version":"1.0.0","executable":"demo","actions":[]}"#.utf8)
+    try Data(#"{"id":"com.example.demo","name":"Demo","version":"1.0.0","actions":[]}"#.utf8)
         .write(to: package.appending(path: "manifest.json"))
+    try Data("\0asm".utf8).write(to: package.appending(path: "plugin.wasm"))
     let zip = root.appending(path: "demo.zip")
     let ditto = try Process.run(URL(fileURLWithPath: "/usr/bin/ditto"), arguments: ["-c", "-k", "--keepParent", package.path, zip.path])
     ditto.waitUntilExit()

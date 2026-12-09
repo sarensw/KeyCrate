@@ -10,8 +10,10 @@
 		1AE710F5DCF1E0923BAFC2DF /* System.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0613C100DA1FCFB71877BE36 /* System.swift */; };
 		203D7491DAD4F9929E1EA66A /* skill in Resources */ = {isa = PBXBuildFile; fileRef = 9C992CAEB4946948DFF274D3 /* skill */; };
 		28D23B0E55FBF27490B99A0D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E388F2250C4019BA81B7E597 /* Assets.xcassets */; };
+		2B517FC081DAA38FE7788509 /* WasmKit in Frameworks */ = {isa = PBXBuildFile; productRef = CC6B205F232624DAA18DA4C2 /* WasmKit */; };
 		2C03DB4911068130F0D3D6C7 /* layouts in Resources */ = {isa = PBXBuildFile; fileRef = 12A144A3ED5D831DFEF0C561 /* layouts */; };
 		38067FD08AE69D8C080260AB /* Marketplace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 261D120CB781122A117EFA59 /* Marketplace.swift */; };
+		539D632DD3C273BA505D48E8 /* Check.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2326CF1E86E64E3C71793D53 /* Check.swift */; };
 		54887B7B52DE6A95BD5663EF /* DeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 904BF6585FCBDF8797BD455E /* DeckView.swift */; };
 		55859FBC2E46B2207E6990EF /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A38185E65FE3B0D64753556 /* SettingsView.swift */; };
 		5592BB796EA964047F3965D5 /* KeyboardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09269B82FE128CE4EB3D887F /* KeyboardsTests.swift */; };
@@ -25,10 +27,12 @@
 		9F7F5146622775940FAE7262 /* ExtensionHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 677AE7CA8F16F609306D98C1 /* ExtensionHost.swift */; };
 		A5218C8F82E07BD1B7D13FD6 /* KeyCrateApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3780081B409AE80A70DEC1CE /* KeyCrateApp.swift */; };
 		ACBD3C0656AB60C79042055E /* Command.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D082D8528CFC7861F74A1D6 /* Command.swift */; };
+		C12B51781FE46C8A7D139F0A /* keycrate-extension in Resources */ = {isa = PBXBuildFile; fileRef = E8C463DD64E1448D6B3AA1EF /* keycrate-extension */; };
 		C62E612F88AC33BA49869C14 /* KeyLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3259EEF8599D5F498CA310EB /* KeyLabels.swift */; };
 		CEAB087F0A63A07AF5897561 /* config.json in Resources */ = {isa = PBXBuildFile; fileRef = 050AF50BC3E7CF348DE0277B /* config.json */; };
 		E528BC01A4421C04020BEE38 /* Outline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8683C7C95681D3E7E0AF73A3 /* Outline.swift */; };
 		E7C31B38CC51BE88CA2F816C /* KLE.swift in Sources */ = {isa = PBXBuildFile; fileRef = 568235389A983FE10CDA3A78 /* KLE.swift */; };
+		E87A1F0E80AAC97C2AF0507C /* WasmKitWASI in Frameworks */ = {isa = PBXBuildFile; productRef = 93532300CF0633A0B07604B7 /* WasmKitWASI */; };
 		F1AD2E482F2A5A4206BAE11C /* KeyLabelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E37E7BFF629FEB84B72DB2 /* KeyLabelsTests.swift */; };
 		F240CF52A05ADA0B9727D609 /* DeckPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 531728E4B16ECA2C7551540B /* DeckPage.swift */; };
 		FFE52554FC165F270082D5E8 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = CFDAAB53E28E6CBF186A3FEA /* AppIcon.icon */; };
@@ -50,6 +54,7 @@
 		09269B82FE128CE4EB3D887F /* KeyboardsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardsTests.swift; sourceTree = "<group>"; };
 		12A144A3ED5D831DFEF0C561 /* layouts */ = {isa = PBXFileReference; lastKnownFileType = folder; name = layouts; path = Resources/layouts; sourceTree = SOURCE_ROOT; };
 		18FBFF9519B3EBA2B377F24E /* Keyboards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keyboards.swift; sourceTree = "<group>"; };
+		2326CF1E86E64E3C71793D53 /* Check.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Check.swift; sourceTree = "<group>"; };
 		261D120CB781122A117EFA59 /* Marketplace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Marketplace.swift; sourceTree = "<group>"; };
 		3259EEF8599D5F498CA310EB /* KeyLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyLabels.swift; sourceTree = "<group>"; };
 		3780081B409AE80A70DEC1CE /* KeyCrateApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyCrateApp.swift; sourceTree = "<group>"; };
@@ -73,6 +78,7 @@
 		E388F2250C4019BA81B7E597 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E52A9FB3ABD83337A64EC62C /* DeckLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckLabels.swift; sourceTree = "<group>"; };
 		E6E37E7BFF629FEB84B72DB2 /* KeyLabelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyLabelsTests.swift; sourceTree = "<group>"; };
+		E8C463DD64E1448D6B3AA1EF /* keycrate-extension */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "keycrate-extension"; path = ".claude/skills/keycrate-extension"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -81,6 +87,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				9CCDF1D858B3E084A8D8D120 /* tb in Frameworks */,
+				2B517FC081DAA38FE7788509 /* WasmKit in Frameworks */,
+				E87A1F0E80AAC97C2AF0507C /* WasmKitWASI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -127,6 +135,14 @@
 			path = Config;
 			sourceTree = "<group>";
 		};
+		77D976E3B4AFBCEED9DC36AC /* skills */ = {
+			isa = PBXGroup;
+			children = (
+				E8C463DD64E1448D6B3AA1EF /* keycrate-extension */,
+			);
+			path = skills;
+			sourceTree = "<group>";
+		};
 		814A6F36C7E3124172930566 /* Debug */ = {
 			isa = PBXGroup;
 			children = (
@@ -155,6 +171,7 @@
 		D1E58D0C29F1231DDAFE005D = {
 			isa = PBXGroup;
 			children = (
+				DCFED71F8B30D42E6739F653 /* .claude */,
 				6953E2AB126AB2FD80F6CBB7 /* Config */,
 				44D6C73A6683902EB8C27294 /* Resources */,
 				5E41C739000ACF3DF51CE2B7 /* Sources */,
@@ -163,9 +180,18 @@
 			);
 			sourceTree = "<group>";
 		};
+		DCFED71F8B30D42E6739F653 /* .claude */ = {
+			isa = PBXGroup;
+			children = (
+				77D976E3B4AFBCEED9DC36AC /* skills */,
+			);
+			path = .claude;
+			sourceTree = "<group>";
+		};
 		FE7224BFB2B881BC39BBB961 /* KeyCrate */ = {
 			isa = PBXGroup;
 			children = (
+				2326CF1E86E64E3C71793D53 /* Check.swift */,
 				9D082D8528CFC7861F74A1D6 /* Command.swift */,
 				3BAE077F2F66780B9D694F67 /* Deck.swift */,
 				E52A9FB3ABD83337A64EC62C /* DeckLabels.swift */,
@@ -204,6 +230,8 @@
 			name = KeyCrate;
 			packageProductDependencies = (
 				FE6DED1E9D32BA6185597A5E /* tb */,
+				CC6B205F232624DAA18DA4C2 /* WasmKit */,
+				93532300CF0633A0B07604B7 /* WasmKitWASI */,
 			);
 			productName = KeyCrate;
 			productReference = BDDE863AD8486BC55967DE22 /* KeyCrate.app */;
@@ -255,6 +283,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				F1CED92A10901A22224D0978 /* XCRemoteSwiftPackageReference "tailbeatkit" */,
+				8BE88EE706E3A3F11B8777F9 /* XCRemoteSwiftPackageReference "WasmKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A926F8DA70A81ACC741BC636 /* Products */;
@@ -276,6 +305,7 @@
 				28D23B0E55FBF27490B99A0D /* Assets.xcassets in Resources */,
 				5F18356746C08295D3B16408 /* InfoPlist.strings in Resources */,
 				CEAB087F0A63A07AF5897561 /* config.json in Resources */,
+				C12B51781FE46C8A7D139F0A /* keycrate-extension in Resources */,
 				2C03DB4911068130F0D3D6C7 /* layouts in Resources */,
 				203D7491DAD4F9929E1EA66A /* skill in Resources */,
 			);
@@ -301,7 +331,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Each extension: one Swift file, compiled and signed into the App Sandbox\n# (see .claude/skills/keycrate-extension/SKILL.md). Xcode signs the app after this phase.\n# ponytail: host architecture only; compile per arch + lipo once Intel Macs matter.\nset -e\nfor src in \"$SRCROOT\"/Extensions/*/; do\n  id=$(plutil -extract id raw \"$src/manifest.json\")\n  exe=$(plutil -extract executable raw \"$src/manifest.json\")\n  dest=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Extensions/$(basename \"$src\")\"\n  mkdir -p \"$dest\"\n  cp \"$src/manifest.json\" \"$dest/\"\n  xcrun swiftc -O -target \"$(uname -m)-apple-macos$MACOSX_DEPLOYMENT_TARGET\" -sdk \"$SDKROOT\" \"$src/main.swift\" -o \"$dest/$exe\" \\\n    -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker \"$src/Info.plist\"\n  codesign --force --sign - --entitlements \"$src/sandbox.entitlements\" --identifier \"$id\" \"$dest/$exe\"\ndone\n";
+			shellScript = "# Each extension: a Rust crate, named like its folder, compiled to WebAssembly\n# (see .claude/skills/keycrate-extension/SKILL.md). The same plugin.wasm runs on every Mac.\nset -e\nexport PATH=\"$HOME/.cargo/bin:$PATH\"\nif ! command -v cargo >/dev/null; then\n  echo \"error: the bundled extensions need Rust: https://rustup.rs, then: rustup target add wasm32-wasip1\"\n  exit 1\nfi\nfor src in \"$SRCROOT\"/Extensions/*/; do\n  name=$(basename \"$src\")\n  dest=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Extensions/$name\"\n  CARGO_TARGET_DIR=\"$TARGET_TEMP_DIR/cargo\" cargo build --quiet --release --locked --target wasm32-wasip1 --manifest-path \"$src/Cargo.toml\"\n  mkdir -p \"$dest\"\n  cp \"$src/manifest.json\" \"$dest/\"\n  cp \"$TARGET_TEMP_DIR/cargo/wasm32-wasip1/release/$name.wasm\" \"$dest/plugin.wasm\"\ndone\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -320,6 +350,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				539D632DD3C273BA505D48E8 /* Check.swift in Sources */,
 				ACBD3C0656AB60C79042055E /* Command.swift in Sources */,
 				9805693D49212FD4BCE469F0 /* Deck.swift in Sources */,
 				76DF64121825CE30E56E2622 /* DeckLabels.swift in Sources */,
@@ -586,6 +617,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		8BE88EE706E3A3F11B8777F9 /* XCRemoteSwiftPackageReference "WasmKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/swiftwasm/WasmKit";
+			requirement = {
+				kind = exactVersion;
+				version = 0.5.1;
+			};
+		};
 		F1CED92A10901A22224D0978 /* XCRemoteSwiftPackageReference "tailbeatkit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/tailbeat/tailbeatkit";
@@ -597,6 +636,16 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		93532300CF0633A0B07604B7 /* WasmKitWASI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8BE88EE706E3A3F11B8777F9 /* XCRemoteSwiftPackageReference "WasmKit" */;
+			productName = WasmKitWASI;
+		};
+		CC6B205F232624DAA18DA4C2 /* WasmKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8BE88EE706E3A3F11B8777F9 /* XCRemoteSwiftPackageReference "WasmKit" */;
+			productName = WasmKit;
+		};
 		FE6DED1E9D32BA6185597A5E /* tb */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = F1CED92A10901A22224D0978 /* XCRemoteSwiftPackageReference "tailbeatkit" */;

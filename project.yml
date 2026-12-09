@@ -18,6 +18,9 @@ packages:
   TailBeatKit:
     url: https://github.com/tailbeat/tailbeatkit
     from: 2.0.0
+  WasmKit: # runs the extensions; exact, because KeyCrate uses its memory limit, which is SPI in 0.5.1
+    url: https://github.com/swiftwasm/WasmKit
+    exactVersion: 0.5.1
 targets:
   KeyCrate:
     type: application
@@ -32,18 +35,28 @@ targets:
       - path: Resources/skill # the keycrate skill for AI assistants, added from Settings
         type: folder
         buildPhase: resources
+      - path: .claude/skills/keycrate-extension # the extension guide, which `keycrate guide` prints
+        type: folder
+        buildPhase: resources
       - path: Resources/Assets.xcassets # the menu bar symbol
       - path: Resources/AppIcon.icon # Icon Composer
       - path: Resources/Debug # a Debug build's name
     dependencies:
       - package: TailBeatKit
         product: tb
+      - package: WasmKit
+        product: WasmKit
+      - package: WasmKit
+        product: WasmKitWASI
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: $(PRODUCT_NAME)
         LSHasLocalizedDisplayName: true
         LSUIElement: true # menu bar only, no Dock icon
+        NSLocalNetworkUsageDescription: Extensions you install can talk to devices on your network, like a Hue Bridge.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true # plain HTTP to devices on your network; the internet still needs HTTPS
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.KeyCrate$(BUNDLE_ID_SUFFIX)
@@ -53,19 +66,21 @@ targets:
       - name: Build the bundled extensions
         basedOnDependencyAnalysis: false
         script: |
-          # Each extension: one Swift file, compiled and signed into the App Sandbox
-          # (see .claude/skills/keycrate-extension/SKILL.md). Xcode signs the app after this phase.
-          # ponytail: host architecture only; compile per arch + lipo once Intel Macs matter.
+          # Each extension: a Rust crate, named like its folder, compiled to WebAssembly
+          # (see .claude/skills/keycrate-extension/SKILL.md). The same plugin.wasm runs on every Mac.
           set -e
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if ! command -v cargo >/dev/null; then
+            echo "error: the bundled extensions need Rust: https://rustup.rs, then: rustup target add wasm32-wasip1"
+            exit 1
+          fi
           for src in "$SRCROOT"/Extensions/*/; do
-            id=$(plutil -extract id raw "$src/manifest.json")
-            exe=$(plutil -extract executable raw "$src/manifest.json")
-            dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Extensions/$(basename "$src")"
+            name=$(basename "$src")
+            dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Extensions/$name"
+            CARGO_TARGET_DIR="$TARGET_TEMP_DIR/cargo" cargo build --quiet --release --locked --target wasm32-wasip1 --manifest-path "$src/Cargo.toml"
             mkdir -p "$dest"
             cp "$src/manifest.json" "$dest/"
-            xcrun swiftc -O -target "$(uname -m)-apple-macos$MACOSX_DEPLOYMENT_TARGET" -sdk "$SDKROOT" "$src/main.swift" -o "$dest/$exe" \
-              -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$src/Info.plist"
-            codesign --force --sign - --entitlements "$src/sandbox.entitlements" --identifier "$id" "$dest/$exe"
+            cp "$TARGET_TEMP_DIR/cargo/wasm32-wasip1/release/$name.wasm" "$dest/plugin.wasm"
           done
     scheme:
       testTargets: [KeyCrateTests]

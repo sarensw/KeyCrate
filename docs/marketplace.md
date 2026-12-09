@@ -1,60 +1,46 @@
 # KeyCrate marketplace: plan
 
 **Built so far:**
-- Extensions run sandboxed. They are native executables that talk JSON lines and run only while the deck is open.
-- In the app: Browse with search, install, update and remove, plus checksum verification.
-- The registry format, produced by `./build.sh registry`.
+- Extensions are WebAssembly modules (WASI 0.1) that run inside KeyCrate, with WasmKit, only while the deck is open.
+- The registry is its own repository, [keycrate-marketplace](https://github.com/sarensw/keycrate-marketplace). CI builds each extension from its source and publishes `index.json` plus one zip each on GitHub Pages.
+- In the app: Browse with search, install, update and remove. A download must match its SHA-256 from `index.json`, and an install asks first if the extension connects to anything.
 
 **Not built yet:**
-- A hosted registry.
-- The CI checks for submissions.
-- Signature checks in the client.
+- A signature over `index.json`, for mirrors or a second registry.
+- Revoking a published extension from installed copies.
 - Paid extensions.
 
 ## How it fits together
 
 ```
-developer ── builds, signs with their own Developer ID, notarizes ── uploads the zip (e.g. a GitHub release)
-    └── pull request: manifest, download URL, SHA-256, Team ID ──▶ registry repo
-                                                                       │ CI: download · signature, Team ID, notarization,
-                                                                       │     entitlements · protocol smoke test
-                                                                       ▼
-                                                        static host: index.json
-                                                                       │
-KeyCrate ── Settings ▸ Extensions ▸ Browse ── search ── install ───────┘
-         └─ verify SHA-256 + Team ID, quarantine on purpose ─▶ ~/.config/keycrate/extensions/<id>
+developer ── pull request: extensions/<id>/ with manifest.json and source (Rust or Go) ──▶ keycrate-marketplace
+                                                                                                  │ CI: build to WebAssembly,
+                                                                                                  │     check the manifest
+                                                                                                  │ maintainer: read the source
+                                                                                                  ▼ merge
+                                                            GitHub Pages: index.json + <id>-<version>.zip
+                                                                                                  │
+KeyCrate ── Settings ▸ Extensions ▸ Browse ── search ── agree to its network list ── install ─────┘
+         └─ verify SHA-256 ─▶ ~/.config/keycrate/extensions/<id>
 ```
 
-The registry is one static file, `index.json`. It needs no server and costs nothing to host: GitHub Pages, Cloudflare R2 or Vercel Blob all work. The `registry` key in config.json points KeyCrate at it.
+The registry is static files and costs nothing to host. The `registry` key in config.json points KeyCrate at another one.
 
 ## Publishing (free extensions)
 
-- **Developers sign and notarize their own extensions.** Alfred requires the same.
-  - KeyCrate can't sign them. Section 5.1 of the [Apple Developer Program License Agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/) says you "will not use Your Apple Certificates to sign any third party's application, … extension".
-  - Under §5.4 Apple can revoke the certificate, so one bad extension could take KeyCrate's own signature down with it.
-  - This replaces the earlier plan, in which KeyCrate's CI signed submissions with KeyCrate's Developer ID.
-- **Cost for developers:** an Apple Developer account at $99 a year. Hobby extensions can still be installed by hand: Settings ▸ Extensions ▸ Open Folder.
-- **Signed bundles, not bare executables.** A notarization ticket can't be stapled to a standalone binary. Without a stapled ticket, Gatekeeper can still check online.
-  - Required: Developer ID signature, hardened runtime, secure timestamp, no `get-task-allow` ([Apple](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)).
-  - Apple asks for no more than 75 notarizations per day per account.
-- **Submit = pull request** to a public registry repo. Each entry holds the manifest, download URL, SHA-256 and the developer's Team ID.
-  - Automated review: CI downloads the zip, checks the hash, verifies the signature against the Team ID and the notarization, checks entitlements against an allowlist, and runs a protocol smoke test (appear → reply, press → reply, EOF → exit).
-  - Human review: any entitlement beyond the plain sandbox. A public source repo can be required, but nothing proves the binary was built from it. Raycast and Zed avoid that by building from source themselves. KeyCrate can't, because it can't sign the result.
-- **Updates:** a pull request with the new version, URL and hash. KeyCrate shows "Update".
-- **Building an extension:** the [keycrate-extension skill](../.claude/skills/keycrate-extension/SKILL.md) holds the protocol, a template, and the build, sign and test steps. Anyone with Claude Code, or any LLM given that file, can write one.
+- **No Apple account needed.** A WebAssembly module isn't native code: nothing to sign or notarize, and the same file runs on every Mac. KeyCrate itself is the only thing Apple signs.
+- **Built from reviewed source.** Like Raycast and Zed, the marketplace builds what it publishes, so the module is the reviewed source. Rust and Go build in CI; other languages need their toolchain added to the workflow.
+- **Submit = pull request** that adds or changes `extensions/<id>/`. CI runs `scripts/build.py`: it builds the module and checks the manifest (id, version, actions, settings, network entries). A maintainer reviews the source, above all what it sends where.
+- **Updates:** a pull request that raises `version`. KeyCrate shows "Update", and asks again only if the new version connects to more.
+- **Building an extension:** the [keycrate-extension guide](../.claude/skills/keycrate-extension/SKILL.md) holds the protocol, templates in Rust and Go, and `keycrate check`. Anyone with Claude Code, or any LLM given that file, can write one.
 
 ## Safety model
 
-- **Sandboxed by default.** Every extension runs in the App Sandbox.
-  - Verified: a sandboxed Swift helper starts, macOS creates its container, host CPU and memory stats still work, and startup is no slower than unsandboxed.
-  - KeyCrate itself stays unsandboxed. A sandboxed host forces its tools to `inherit` its sandbox, and an unsandboxed host that launches an `inherit` tool crashes it ([Apple](https://developer.apple.com/documentation/xcode/embedding-a-helper-tool-in-a-sandboxed-app), [forums](https://developer.apple.com/forums/thread/706390)). So each tool carries `app-sandbox` alone plus an embedded Info.plist and gets its own sandbox, as System Stats does.
-  - Apple's engineers call App Sandbox "not really meant" for command-line tools ([forums](https://developer.apple.com/forums/thread/669151)), so test this on every macOS beta.
-- **Permissions are visible.** Entitlements beyond the plain sandbox, such as network access, are read from the signed binary into `index.json`. Browse shows them before install ("Needs: …").
-- **Small blast radius.** Extensions run only while the deck is open and are killed 2 seconds after it closes. They have no UI. To open an app or URL, they ask KeyCrate.
-- **Verified downloads.** Today the client checks the SHA-256 from `index.json`. Next:
-  - check the code signature against the Team ID pinned in `index.json`;
-  - set the quarantine attribute on the download on purpose. Files an unsandboxed app downloads itself are most likely not quarantined, so Gatekeeper never sees them. Quarantined, they get Gatekeeper's notarization and revocation checks.
-  - Test how Gatekeeper treats a quarantined tool that KeyCrate starts with `Process` on macOS 26 and 27.
+- **Sealed off by default.** An extension runs in WasmKit's interpreter inside KeyCrate. It sees only its own memory, its stdin and stdout, and its own `/data` folder. It has no sockets and no other files.
+- **Network by permission.** It reaches the network only through KeyCrate's `http` request, and only the hosts its manifest lists under `network` (`local` for the user's own network). Redirects are held to the same list. Browse and `keycrate install` show the list and ask before installing; an install also checks that the package's list matches the listing's.
+- **Limits.** 256 MB of memory per extension. After the deck closes, an extension finishes what a press started, gets EOF once it's quiet (at the latest after 10 seconds), and is stopped 2 seconds later if it hasn't ended.
+- **Verified downloads.** Over HTTPS, checked against the SHA-256 in `index.json`.
+- **What's left to trust:** the source review. An extension can send what it knows (its settings, its `/data`, CPU and memory numbers) to the hosts it lists.
 
 ## Selling (paid extensions)
 
@@ -105,7 +91,7 @@ The registry is one static file, `index.json`. It needs no server and costs noth
 
 1. **Free extensions only (next).**
    - Infrastructure: a GitHub registry only.
-   - Extensions: signed and notarized by their developers, with SHA-256 and Team ID pinned in the index.
+   - Extensions: WebAssembly, built by the marketplace from reviewed source, with their SHA-256 in the index.
    - No payment provider, no VAT, no DAC7.
 2. **Paid extensions, KeyCrate stays out of the sale (Obsidian's model).**
    - The manifest gets a price and a buy URL. Browse shows "Buy", which opens the developer's own checkout in the browser.
@@ -122,16 +108,15 @@ The registry is one static file, `index.json`. It needs no server and costs noth
 - Elgato's and Whop's MoR status, and FastSpring's terms.
 - Polar's plans, which changed in 2026.
 - The Lemon Squeezy shutdown, news of 19 Nov 2026.
-- Gatekeeper's handling of quarantined tools on macOS 26 and 27.
 
 None of this is tax advice.
 
 ## Decisions needed
 
-1. **Signing:** extensions signed and notarized by their developers, with Team IDs pinned. *Recommended.* It's the only option Apple's agreement allows that keeps notarization.
-2. **Paid extensions:** start with phase 2 (developers' own MoR, Polar first). *Recommended.* Phase 3 only with real volume and a Steuerberater.
-3. **Registry home:** a public GitHub repo. Creating it is public, so it waits for your OK.
-4. **Open source:** not blocking; see below.
+1. **Paid extensions:** start with phase 2 (developers' own MoR, Polar first). *Recommended.* Phase 3 only with real volume and a Steuerberater.
+2. **Open source:** not blocking; see below.
+
+Decided: extensions are WebAssembly built by the marketplace from source, so nothing needs Apple signing (#71). The registry is the public repo [keycrate-marketplace](https://github.com/sarensw/keycrate-marketplace).
 
 ## Free app, maybe open source
 

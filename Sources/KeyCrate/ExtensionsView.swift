@@ -19,12 +19,13 @@ struct InstalledPane: View {
                     } label: {
                         Text(ext.name)
                         Text([ext.author, ext.description].compactMap { $0 }.joined(separator: " · "))
+                        if let reach = Extension.reach(ext.network) { Text("Connects to \(reach)") }
                     }
                 }
             } header: {
                 Text("Installed")
             } footer: {
-                Text("Every extension runs in its own sandbox, only while a deck shows one of its keys.")
+                Text("Extensions are WebAssembly. They run sealed off inside KeyCrate, only while a deck shows one of their keys, and connect only to what you agreed to when you installed them.")
             }
             Section {
                 LabeledContent("Your extensions") {
@@ -46,6 +47,7 @@ struct BrowsePane: View {
     @State private var query = ""
     @State private var status: String?
     @State private var busy: String?
+    @State private var asking: Listing?   // needs network access it didn't have: ask first
 
     private var filtered: [Listing] {
         guard !query.isEmpty else { return listings }
@@ -66,8 +68,8 @@ struct BrowsePane: View {
                         }
                         if let author = listing.author { Text(author).font(.caption).foregroundStyle(.secondary) }
                         if let description = listing.description { Text(description) }
-                        if let needs = listing.entitlements, !needs.isEmpty {
-                            Text("Needs: \(needs.joined(separator: ", "))").font(.caption).foregroundStyle(.orange)
+                        if let reach = Extension.reach(listing.network) {
+                            Text("Connects to \(reach)").font(.caption).foregroundStyle(.orange)
                         }
                     }
                     Spacer()
@@ -78,6 +80,13 @@ struct BrowsePane: View {
         }
         .padding()
         .task { await load() }
+        .alert("Install \(asking?.name ?? "")?", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
+               presenting: asking) { listing in
+            Button("Install") { Task { await install(listing) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { listing in
+            Text("It can connect to \(Extension.reach(listing.network) ?? "nothing"). Everything else stays sealed off.")
+        }
     }
 
     @ViewBuilder private func actions(_ listing: Listing) -> some View {
@@ -89,7 +98,14 @@ struct BrowsePane: View {
             HStack {
                 if removable { Button("Remove") { remove(listing) } }
                 if installed?.version != listing.version {
-                    Button(installed == nil ? "Install" : "Update") { Task { await install(listing) } }
+                    Button(installed == nil ? "Install" : "Update") {
+                        // Asks only when it could reach more than before: a new install with network access, or an update that adds some.
+                        if Set(listing.network ?? []).isSubset(of: installed?.network ?? []) {
+                            Task { await install(listing) }
+                        } else {
+                            asking = listing
+                        }
+                    }
                 } else {
                     Text("Installed").foregroundStyle(.secondary)
                 }
@@ -98,15 +114,11 @@ struct BrowsePane: View {
     }
 
     private func load() async {
-        guard let registry = store.config.registry.flatMap(URL.init(string:)) else {
-            status = "No marketplace yet. Set \"registry\" in config.json to an index.json URL."
-            return
-        }
         do {
-            listings = try await Marketplace.listings(from: registry)
+            listings = try await Marketplace.listings(from: Marketplace.registry(store.config))
             status = nil
         } catch {
-            status = "Couldn't load the registry: \(error.localizedDescription)"
+            status = "Couldn't load the marketplace: \(error.localizedDescription)"
         }
     }
 

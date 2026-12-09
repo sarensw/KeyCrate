@@ -55,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = Store()
     let deck = Deck()
     private let host = ExtensionHost()
+    private var ticking: Timer?           // a tick a second for the extensions, while the deck shows
     private var panel: Panel!
     private var shelf: NSPanel!                 // silent mode's key on screen; the panel under it only takes your key press
     private var settings: NSWindow?
@@ -294,6 +295,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let system = SystemState.read()
             if deck.system != system { deck.system = system }
             startExtensions()
+            // The first tick soon, so live keys fill in right away; then once a second.
+            let timer = Timer(fire: Date().addingTimeInterval(0.4), interval: 1, repeats: true) { [weak self] _ in self?.host.tick() }
+            RunLoop.main.add(timer, forMode: .common)
+            ticking?.invalidate() // two quick ⌘Spaces run this twice
+            ticking = timer
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), later, .commonModes)
         let ms = (ContinuousClock.now - start) / .milliseconds(1)
@@ -310,6 +316,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard panel.isVisible || shelf.isVisible else { return }
         panel.orderOut(nil)
         shelf.orderOut(nil)
+        ticking?.invalidate()
+        ticking = nil
         host.stopAll()
         deck.live = [:]
         deck.pressed = nil
