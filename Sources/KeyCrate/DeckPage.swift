@@ -69,7 +69,11 @@ struct DeckPage: View {
     /// The deck's name, and the tabs centered on the page.
     private var header: some View {
         HStack {
-            Text(store.name(id)).font(.title2.bold()).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) {
+                Tile(symbol: store.symbol(id), color: .indigo, size: 30)
+                Text(store.name(id)).font(.title2.bold()).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Picker("Show", selection: $tab) {
                 Text("Keys").tag(Tab.keys)
                 Text("Layout").tag(Tab.layout)
@@ -207,10 +211,13 @@ struct DeckPage: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: 80)
-            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+        VStack(spacing: 8) {
+            Image(systemName: "cursorarrow.click.2").font(.title2).foregroundStyle(.tertiary)
+            Text(text).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, minHeight: 100)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.quaternary, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
     }
 
     /// Hiding takes a key off the deck, on every level. A key with an action on Main stays, so the action stays in reach.
@@ -223,31 +230,42 @@ struct DeckPage: View {
     // MARK: The palette: drag an action onto a key, or between keys of your own deck for a new one
 
     private var palette: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                Text(store.isOwn(id) ? "Drag onto a key, or between keys for a new one:" : "Drag onto a key:").foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(store.isOwn(id) ? "Drag an action onto a key, or between keys for a new one" : "Drag an action onto a key")
+                .font(.callout).foregroundStyle(.secondary)
+            FlowLayout(spacing: 6) {
                 ForEach(paletteItems, id: \.id) { item in
-                    Label(item.title, systemImage: item.symbol)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(.quaternary, in: Capsule())
-                        .draggable(item.id)
+                    HStack(spacing: 6) {
+                        Tile(symbol: item.symbol, color: item.color, size: 18)
+                        Text(item.title).lineLimit(1)
+                    }
+                    .padding(.leading, 4)
+                    .padding(.trailing, 10)
+                    .padding(.vertical, 4)
+                    .background(.background, in: Capsule())
+                    .overlay(Capsule().strokeBorder(.quaternary))
+                    .contentShape(Capsule())
+                    .draggable(item.id)
                 }
             }
         }
     }
 
-    /// Extensions' actions first: opening apps and volume are theirs too.
-    private var paletteItems: [(id: String, title: String, symbol: String)] {
-        let symbols: [KeyAction.Kind: String] = [.shell: "terminal", .goToFolder: "arrow.forward.folder"]
-        let kinds: [KeyAction.Kind] = [.goToFolder, .shell]
-        return store.extensions.values.sorted { $0.name < $1.name }.flatMap { ext in
-                ext.actions.map { ("extension:\(ext.id)/\($0.id)", $0.name, $0.symbol ?? "puzzlepiece.extension") }
-            }
-            + kinds.map { ($0.rawValue, $0.title, symbols[$0] ?? "square") }
-            + store.config.levels.map { ("level:\($0.id)", "Open \($0.name)", "square.stack.3d.up") }
-            + (levelID == nil ? [] : [("back", "Back", "arrow.left")])
-            + (store.config.levels.isEmpty ? [] : [("nextLevel", "Next level", "chevron.forward.2"), ("previousLevel", "Previous level", "chevron.backward.2")])
+    private typealias PaletteItem = (id: String, title: String, symbol: String, color: Color)
+
+    /// Extensions' actions first: opening apps and volume are theirs too. Each in its keys' color.
+    private var paletteItems: [PaletteItem] {
+        var items: [PaletteItem] = store.extensions.values.sorted { $0.name < $1.name }.flatMap { ext in
+            ext.actions.map { ("extension:\(ext.id)/\($0.id)", $0.name, $0.symbol ?? "puzzlepiece.extension", $0.color.flatMap(Color.init(hex:)) ?? .accentColor) }
+        }
+        items.append((KeyAction.Kind.goToFolder.rawValue, KeyAction.Kind.goToFolder.title, "arrow.forward.folder", .blue))
+        items.append((KeyAction.Kind.shell.rawValue, KeyAction.Kind.shell.title, "terminal", .gray))
+        items += store.config.levels.map { ("level:\($0.id)", "Open \($0.name)", "square.stack.3d.up", .purple) }
+        if levelID != nil { items.append(("back", "Back", "arrow.left", .purple)) }
+        if !store.config.levels.isEmpty {
+            items += [("nextLevel", "Next level", "chevron.forward.2", .purple), ("previousLevel", "Previous level", "chevron.backward.2", .purple)]
+        }
+        return items
     }
 
     /// On a key: that key gets the action, keeping its color and look. Between keys of your own deck: a new key there.
@@ -455,42 +473,47 @@ struct DeckPage: View {
             }
         }
         if let i = levelIndex {
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
-                GridRow {
-                    Text("Name").foregroundStyle(.secondary)
-                    TextField("Name", text: $store.config.levels[i].name).labelsHidden().frame(width: 160)
+            VStack(alignment: .leading, spacing: 12) {
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
+                    GridRow {
+                        Text("Name").foregroundStyle(.secondary)
+                        TextField("Name", text: $store.config.levels[i].name).labelsHidden().frame(width: 160)
+                    }
+                    GridRow {
+                        Text("Opens directly with").foregroundStyle(.secondary)
+                        HStack {
+                            HotkeyRecorder(hotkey: Binding { store.config.levels[i].hotkey ?? "" } set: { store.config.levels[i].hotkey = $0.isEmpty ? nil : $0 },
+                                           layout: store.layouts[store.config.keyboard], changed: hotkeyChanged) // as it gets registered
+                                .id(store.config.levels[i].id) // a new level gets a new recorder
+                            if store.config.levels[i].hotkey != nil {
+                                Button("Clear") { store.config.levels[i].hotkey = nil; hotkeyChanged() }
+                            }
+                        }
+                        Text("Keys without an action").foregroundStyle(.secondary)
+                        Picker("Keys without an action", selection: Binding { store.config.levels[i].fallThrough == true } set: { store.config.levels[i].fallThrough = $0 ? true : nil }) {
+                            Text("Do nothing").tag(false)
+                            Text("Use Main's").tag(true)
+                        }
+                        .labelsHidden().pickerStyle(.segmented).fixedSize()
+                    }
                 }
-                GridRow {
-                    Text("Opens directly with").foregroundStyle(.secondary)
-                    HStack {
-                        HotkeyRecorder(hotkey: Binding { store.config.levels[i].hotkey ?? "" } set: { store.config.levels[i].hotkey = $0.isEmpty ? nil : $0 },
-                                       layout: store.layouts[store.config.keyboard], changed: hotkeyChanged) // as it gets registered
-                            .id(store.config.levels[i].id) // a new level gets a new recorder
-                        if store.config.levels[i].hotkey != nil {
-                            Button("Clear") { store.config.levels[i].hotkey = nil; hotkeyChanged() }
+                Button("Remove Level", role: .destructive) {
+                    let removed = store.config.levels.remove(at: i)
+                    // No key opens it any more, on Main or another level, and its shortcut goes too.
+                    for (label, action) in store.config.keys where action.action == .level && action.target == removed.id { store.config.keys[label] = nil }
+                    for l in store.config.levels.indices {
+                        for (label, action) in store.config.levels[l].keys where action.action == .level && action.target == removed.id {
+                            store.config.levels[l].keys[label] = nil
                         }
                     }
-                    Text("Keys without an action").foregroundStyle(.secondary)
-                    Picker("Keys without an action", selection: Binding { store.config.levels[i].fallThrough == true } set: { store.config.levels[i].fallThrough = $0 ? true : nil }) {
-                        Text("Do nothing").tag(false)
-                        Text("Use Main's").tag(true)
-                    }
-                    .labelsHidden().pickerStyle(.segmented).fixedSize()
+                    levelID = nil
+                    hotkeyChanged()
                 }
+                .controlSize(.small)
             }
-            Button("Remove Level", role: .destructive) {
-                let removed = store.config.levels.remove(at: i)
-                // No key opens it any more, on Main or another level, and its shortcut goes too.
-                for (label, action) in store.config.keys where action.action == .level && action.target == removed.id { store.config.keys[label] = nil }
-                for l in store.config.levels.indices {
-                    for (label, action) in store.config.levels[l].keys where action.action == .level && action.target == removed.id {
-                        store.config.levels[l].keys[label] = nil
-                    }
-                }
-                levelID = nil
-                hotkeyChanged()
-            }
-            .controlSize(.small)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 

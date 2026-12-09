@@ -36,19 +36,21 @@ struct SettingsView: View {
         } else {
             NavigationSplitView {
                 List(selection: $page) {
-                    Label("General", systemImage: "gearshape").tag(Page.general)
-                    Label("Keyboards", systemImage: "arrow.left.arrow.right").tag(Page.keyboards)
+                    Label { Text("General") } icon: { Tile(symbol: "gearshape.fill", color: .gray) }.tag(Page.general)
+                    Label { Text("Keyboards") } icon: { Tile(symbol: "keyboard.fill", color: .blue) }.tag(Page.keyboards)
                     Section("Decks") {
                         ForEach(store.deckIDs, id: \.self) { id in
-                            Label(store.name(id), systemImage: store.layouts[id]?.type == nil ? "square.grid.3x3" : "keyboard")
+                            Label { Text(store.name(id)) } icon: { Tile(symbol: store.symbol(id), color: .indigo) }
                                 .tag(Page.deck(id))
                         }
-                        Button { newDeck = true } label: { Label("New Deck…", systemImage: "plus") }
-                            .buttonStyle(.plain).foregroundStyle(.secondary)
+                        Button { newDeck = true } label: {
+                            Label { Text("New Deck…") } icon: { Tile(symbol: "plus", color: .gray.opacity(0.55)) }
+                        }
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
                     }
                     Section("Extensions") {
-                        Label("Installed", systemImage: "puzzlepiece.extension").tag(Page.installed)
-                        Label("Browse", systemImage: "bag").tag(Page.browse)
+                        Label { Text("Installed") } icon: { Tile(symbol: "puzzlepiece.extension.fill", color: .green) }.tag(Page.installed)
+                        Label { Text("Browse") } icon: { Tile(symbol: "bag.fill", color: .orange) }.tag(Page.browse)
                     }
                 }
                 .navigationSplitViewColumnWidth(min: 180, ideal: 210)
@@ -140,6 +142,98 @@ extension Store {
     /// Every deck there is: the bundled and your own layouts, by name.
     var deckIDs: [String] { layouts.keys.sorted { name($0) < name($1) } }
     func name(_ id: String) -> String { layouts[id]?.name ?? id }
+    /// A keyboard's deck, or a grid of your own.
+    func symbol(_ id: String) -> String { layouts[id]?.type == nil ? "square.grid.3x3.fill" : "keyboard.fill" }
+}
+
+// MARK: - The look of every page
+
+/// A white symbol on a colored square, like System Settings' icons. An emoji shows as it is.
+struct Tile: View {
+    let symbol: String
+    let color: Color
+    var size: CGFloat = 22
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+            .fill(color.gradient)
+            .frame(width: size, height: size)
+            .overlay {
+                if symbol.allSatisfy(\.isASCII) {
+                    Image(systemName: symbol).font(.system(size: size * 0.52, weight: .semibold)).foregroundStyle(.white)
+                } else {
+                    Text(symbol).font(.system(size: size * 0.6))
+                }
+            }
+    }
+}
+
+/// The top of a page: its icon, its name, and in a sentence what it's for.
+struct PageHeader<Icon: View>: View {
+    let title: String
+    let subtitle: String
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
+        HStack(spacing: 14) {
+            icon
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.title2.weight(.semibold)).foregroundStyle(.primary)
+                Text(subtitle).font(.body.weight(.regular)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .textCase(nil)
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A word in a small tinted capsule: "Typing now", "Built in".
+struct Badge: View {
+    let text: String
+    var color: Color = .secondary
+
+    init(_ text: String, color: Color = .secondary) {
+        self.text = text
+        self.color = color
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(color.opacity(0.14), in: Capsule())
+    }
+}
+
+/// Lays its views out left to right, and wraps like text when a row is full.
+struct FlowLayout: SwiftUI.Layout { // SwiftUI's: KeyCrate's own Layout is a deck's
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(in: proposal.width ?? .infinity, subviews)
+        return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, frames(in: bounds.width, subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(in width: CGFloat, _ subviews: Subviews) -> [CGRect] {
+        var frames: [CGRect] = [], x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { (x, y, row) = (0, y + row + spacing, 0) }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            x += size.width + spacing
+            row = max(row, size.height)
+        }
+        return frames
+    }
 }
 
 // MARK: - General
@@ -152,7 +246,7 @@ private struct GeneralPane: View {
 
     var body: some View {
         Form {
-            Section("Opening the deck") {
+            Section {
                 LabeledContent("Shortcut") {
                     HotkeyRecorder(hotkey: $store.config.hotkey, layout: store.layouts[store.config.keyboard], changed: hotkeyChanged)
                 }
@@ -166,6 +260,13 @@ private struct GeneralPane: View {
                     Text("The main screen").tag(ScreenChoice.main)
                 }
                 LoginItemToggle()
+            } header: {
+                VStack(alignment: .leading, spacing: 22) {
+                    PageHeader(title: "KeyCrate", subtitle: "Press \(HotkeyRecorder.display(store.config.hotkey)), then a key. Apps, links, emoji and more, each one key away.") {
+                        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+                    }
+                    Text("Opening the deck")
+                }
             }
             Section {
                 Picker("Look", selection: $store.config.look.then { preview(nil) }) {
@@ -324,9 +425,14 @@ private struct KeyboardsPane: View {
                     keyboard(id)
                 }
             } header: {
-                Text("Your keyboards")
+                VStack(alignment: .leading, spacing: 22) {
+                    PageHeader(title: "Keyboards", subtitle: "Each keyboard shows a deck of its own. \(HotkeyRecorder.display(store.config.hotkey)) opens the one you're typing on.") {
+                        Tile(symbol: "keyboard.fill", color: .blue, size: 48)
+                    }
+                    Text("Your keyboards")
+                }
             } footer: {
-                Text("⌘Space shows the deck of the keyboard you're typing on, told apart by its ANSI, ISO or JIS shape. Each keyboard picks its deck, and one deck can serve several keyboards.")
+                Text("KeyCrate tells keyboards apart by their ANSI, ISO or JIS shape. One deck can serve several keyboards.")
             }
             Section {
                 Picker("Any other keyboard shows", selection: $store.config.keyboard) {
@@ -354,11 +460,16 @@ private struct KeyboardsPane: View {
             store.config.keyboards.removeAll { $0 == id }
             if on { store.config.keyboards.append(id) }
         })) {
-            HStack(spacing: 6) {
-                Text(store.name(id))
-                if typing { Text("Typing now").font(.caption).foregroundStyle(.green) }
+            HStack(spacing: 10) {
+                Tile(symbol: "keyboard.fill", color: owned ? .indigo : .gray.opacity(0.55), size: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(store.name(id))
+                        if typing { Badge("Typing now", color: .green) }
+                    }
+                    Text(connected(id)).font(.caption).foregroundStyle(.secondary)
+                }
             }
-            Text(connected(id))
         }
         if owned {
             Picker("Shows", selection: Binding(get: { store.config.deckShown(on: id) }, set: { deck in
@@ -366,7 +477,7 @@ private struct KeyboardsPane: View {
             })) {
                 ForEach(store.deckIDs, id: \.self) { Text(store.name($0)).tag($0) }
             }
-            .padding(.leading, 20)
+            .padding(.leading, 38) // under the keyboard's name
         }
     }
 }

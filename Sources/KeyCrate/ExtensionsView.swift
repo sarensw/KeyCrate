@@ -8,22 +8,14 @@ struct InstalledPane: View {
     var body: some View {
         Form {
             Section {
-                ForEach(store.extensions.values.sorted { $0.name < $1.name }, id: \.id) { ext in
-                    LabeledContent {
-                        HStack {
-                            Text(ext.version).foregroundStyle(.secondary)
-                            if ext.folder?.path.hasPrefix(Store.extensionsDir.path) == true {
-                                Button("Remove") { try? Marketplace.remove(ext.id); store.load() }
-                            }
-                        }
-                    } label: {
-                        Text(ext.name)
-                        Text([ext.author, ext.description].compactMap { $0 }.joined(separator: " · "))
-                        if let reach = Extension.reach(ext.network) { Text("Connects to \(reach)") }
-                    }
-                }
+                ForEach(store.extensions.values.sorted { $0.name < $1.name }, id: \.id) { row($0) }
             } header: {
-                Text("Installed")
+                VStack(alignment: .leading, spacing: 22) {
+                    PageHeader(title: "Extensions", subtitle: "Everything a key can do comes from an extension, KeyCrate's own too.") {
+                        Tile(symbol: "puzzlepiece.extension.fill", color: .green, size: 48)
+                    }
+                    Text("Installed")
+                }
             } footer: {
                 Text("Extensions are WebAssembly, KeyCrate's own too. They run sealed off inside KeyCrate while the deck is open, and for a moment when it changes, so their keys are ready. They open things or change the volume only when you press one of their keys, and connect only to what you agreed to when you installed them.")
             }
@@ -38,6 +30,31 @@ struct InstalledPane: View {
         }
         .formStyle(.grouped)
     }
+
+    private func row(_ ext: Extension) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Tile(symbol: ext.actions.first?.symbol ?? "puzzlepiece.extension.fill",
+                 color: ext.actions.first?.color.flatMap(Color.init(hex:)) ?? .accentColor, size: 34)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(ext.name).fontWeight(.medium)
+                    if ext.bundled { Badge("Built in") } else if let author = ext.author { Text(author).foregroundStyle(.secondary) }
+                }
+                if let description = ext.description {
+                    Text(description).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if let reach = Extension.reach(ext.network) {
+                    Label("Connects to \(reach)", systemImage: "network").font(.caption).foregroundStyle(.orange)
+                }
+            }
+            Spacer(minLength: 12)
+            Text(ext.version).monospacedDigit().foregroundStyle(.secondary)
+            if ext.folder?.path.hasPrefix(Store.extensionsDir.path) == true {
+                Button("Remove") { try? Marketplace.remove(ext.id); store.load() }
+            }
+        }
+        .padding(.vertical, 3)
+    }
 }
 
 /// Search the registry, install, update and remove extensions.
@@ -48,6 +65,7 @@ struct BrowsePane: View {
     @State private var status: String?
     @State private var busy: String?
     @State private var asking: Listing?   // needs network access it didn't have: ask first
+    @State private var loading = true
 
     private var filtered: [Listing] {
         guard !query.isEmpty else { return listings }
@@ -55,30 +73,34 @@ struct BrowsePane: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TextField("Search extensions", text: $query).textFieldStyle(.roundedBorder)
-            if let status { Text(status).foregroundStyle(.secondary) }
-            List(filtered) { listing in
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: listing.symbol ?? "puzzlepiece.extension").font(.title2).frame(width: 32)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(listing.name).bold()
-                            Text(listing.version).foregroundStyle(.secondary)
-                        }
-                        if let author = listing.author { Text(author).font(.caption).foregroundStyle(.secondary) }
-                        if let description = listing.description { Text(description) }
-                        if let reach = Extension.reach(listing.network) {
-                            Text("Connects to \(reach)").font(.caption).foregroundStyle(.orange)
-                        }
-                    }
-                    Spacer()
-                    actions(listing)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                PageHeader(title: "Browse", subtitle: "More for your keys, from the KeyCrate marketplace. Each one is built from source that was reviewed.") {
+                    Tile(symbol: "bag.fill", color: .orange, size: 48)
                 }
-                .padding(.vertical, 4)
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search extensions", text: $query).textFieldStyle(.plain)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                if listings.isEmpty, let status {
+                    ContentUnavailableView("Couldn't load the marketplace", systemImage: "wifi.exclamationmark", description: Text(status))
+                } else if loading {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                } else {
+                    if let status { Label(status, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+                    if filtered.isEmpty, !query.isEmpty { ContentUnavailableView.search(text: query) }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 14)], spacing: 14) {
+                        ForEach(filtered) { card($0) }
+                    }
+                }
             }
+            .padding(24)
+            .frame(maxWidth: 880)
+            .frame(maxWidth: .infinity)
         }
-        .padding()
         .task { await load() }
         .alert("Install \(asking?.name ?? "")?", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
                presenting: asking) { listing in
@@ -89,6 +111,37 @@ struct BrowsePane: View {
         }
     }
 
+    private func card(_ listing: Listing) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                Tile(symbol: listing.symbol ?? "puzzlepiece.extension.fill", color: Self.color(listing.id), size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(listing.name).font(.headline)
+                    Text([listing.author, listing.version].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                actions(listing)
+            }
+            if let description = listing.description {
+                Text(description).font(.callout).foregroundStyle(.secondary).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+            }
+            if let reach = Extension.reach(listing.network) {
+                Label("Connects to \(reach)", systemImage: "network").font(.caption).foregroundStyle(.orange)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.quaternary))
+        .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+    }
+
+    /// The same color for an extension every time: one of a few, picked by its id.
+    private static func color(_ id: String) -> Color {
+        let colors: [Color] = [.blue, .purple, .pink, .orange, .teal, .indigo, .green]
+        return colors[id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % colors.count]
+    }
+
     @ViewBuilder private func actions(_ listing: Listing) -> some View {
         let installed = store.extensions[listing.id]
         let removable = installed?.folder?.path.hasPrefix(Store.extensionsDir.path) ?? false
@@ -96,7 +149,7 @@ struct BrowsePane: View {
             ProgressView().controlSize(.small)
         } else {
             HStack {
-                if removable { Button("Remove") { remove(listing) } }
+                if removable { Button("Remove") { remove(listing) }.buttonBorderShape(.capsule) }
                 if installed?.version != listing.version {
                     Button(installed == nil ? "Install" : "Update") {
                         // Asks only when it could reach more than before: a new install with network access, or an update that adds some.
@@ -106,8 +159,9 @@ struct BrowsePane: View {
                             asking = listing
                         }
                     }
+                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                 } else {
-                    Text("Installed").foregroundStyle(.secondary)
+                    Label("Installed", systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.green)
                 }
             }
         }
@@ -117,8 +171,10 @@ struct BrowsePane: View {
         do {
             listings = try await Marketplace.listings(from: Marketplace.registry(store.config))
             status = nil
+            loading = false
         } catch {
-            status = "Couldn't load the marketplace: \(error.localizedDescription)"
+            status = error.localizedDescription
+            loading = false
         }
     }
 
