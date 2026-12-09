@@ -239,8 +239,8 @@ struct DeckPage: View {
 
     /// Extensions' actions first: opening apps and volume are theirs too.
     private var paletteItems: [(id: String, title: String, symbol: String)] {
-        let symbols: [KeyAction.Kind: String] = [.shell: "terminal", .text: "face.smiling", .goToFolder: "arrow.forward.folder"]
-        let kinds: [KeyAction.Kind] = [.text, .goToFolder, .shell]
+        let symbols: [KeyAction.Kind: String] = [.shell: "terminal", .goToFolder: "arrow.forward.folder"]
+        let kinds: [KeyAction.Kind] = [.goToFolder, .shell]
         return store.extensions.values.sorted { $0.name < $1.name }.flatMap { ext in
                 ext.actions.map { ("extension:\(ext.id)/\($0.id)", $0.name, $0.symbol ?? "puzzlepiece.extension") }
             }
@@ -584,6 +584,13 @@ private struct KeyEditor: View {
                                         Button("Choose…") { choose(field.key) }
                                     }
                                 }
+                            case "emoji":
+                                LabeledContent(field.title) {
+                                    HStack {
+                                        TextField(field.title, text: setting(field.key), prompt: field.placeholder.map { Text($0) }).labelsHidden()
+                                        Button("Emoji…") { NSApp.orderFrontCharacterPalette(nil) }
+                                    }
+                                }
                             case "input":
                                 Picker(field.title, selection: setting(field.key)) {
                                     Text("Next layout").tag("")
@@ -593,20 +600,12 @@ private struct KeyEditor: View {
                                 TextField(field.title, text: setting(field.key), prompt: field.placeholder.map { Text($0) })
                             }
                         }
+                        if let about = extensionAbout { Text(about).font(.caption).foregroundStyle(.secondary) }
                     case .level:
                         Picker("Level", selection: text(\.target)) {
                             Text("Choose…").tag("")
                             ForEach(levels) { Text([$0.symbol, $0.name].compactMap { $0 }.joined(separator: " ")).tag($0.id) }
                         }
-                    case .text:
-                        LabeledContent("Text") {
-                            HStack {
-                                TextField("Text", text: text(\.target), prompt: Text("An emoji or any text")).labelsHidden()
-                                Button("Emoji…") { NSApp.orderFrontCharacterPalette(nil) }
-                            }
-                        }
-                        Text("KeyCrate types it into the app in front. macOS asks once for Accessibility access; until then, it goes to the clipboard.")
-                            .font(.caption).foregroundStyle(.secondary)
                     default:
                         EmptyView()
                     }
@@ -681,6 +680,10 @@ private struct KeyEditor: View {
             new?.look = action?.look
             action = new
         }
+    }
+
+    private var extensionAbout: String? {
+        action?.extensionRef.flatMap { ref in extensions.first { $0.id == ref.id }?.description }
     }
 
     private var extensionSettings: [Extension.Setting] {
@@ -832,7 +835,6 @@ extension KeyAction.Kind {
         case .back: "Back to the main level"
         case .nextLevel: "Next level"
         case .previousLevel: "Previous level"
-        case .text: "Type text or emoji"
         }
     }
 }

@@ -34,12 +34,12 @@ If it isn't there, find the app with `mdfind "kMDItemCFBundleIdentifier == 'app.
 | `keyboard-layout/switch` | `--layout`: an input source id, or nothing for the next one | `$KC set s keyboard-layout/switch` |
 | `goToFolder` | none; Finder's Go to Folder, to type a path | `$KC set g goToFolder` |
 | `shell` | a zsh command | `$KC set k shell 'shortcuts run "Focus"'` |
-| `text` | text or an emoji to type | `$KC set q text 🎉 --level level-2` |
+| `emoji/type` | `--text`: an emoji or any text to type | `$KC set q emoji/type --text 🎉 --level level-2` |
 | `level`, `back` | a level id, or none | `$KC set d level level-2` |
 | `nextLevel`, `previousLevel` | none; on Main they work on every level | `$KC set n nextLevel` |
 | `<extension>/<action>` | its settings as options | `$KC set h app.keycrate.hue/toggle --room "Living room"` |
 
-Apps, links, audio and the keyboard layout are extensions bundled with KeyCrate. The short forms `open <path or URL>`, `volumeUp`, `volumeDown`, `mute` and `input [<id>]` work too.
+Apps, links, audio, the keyboard layout and emoji are extensions bundled with KeyCrate. The short forms `open <path or URL>`, `volumeUp`, `volumeDown`, `mute`, `input [<id>]` and `text <emoji or text>` work too.
 
 Options:
 - `--title <text>`

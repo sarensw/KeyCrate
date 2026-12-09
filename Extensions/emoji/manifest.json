@@ -1,0 +1,11 @@
+{
+  "id": "app.keycrate.emoji",
+  "name": "Emoji",
+  "version": "1.0.0",
+  "author": "KeyCrate",
+  "description": "Types an emoji, or any text, into the app in front. macOS asks once for Accessibility access; until then, it goes to the clipboard.",
+  "actions": [
+    { "id": "type", "name": "Type emoji or text", "symbol": "face.smiling", "color": "#3A3A3C", "repeats": true,
+      "settings": [ { "key": "text", "title": "Text", "type": "emoji", "placeholder": "An emoji or any text" } ] }
+  ]
+}

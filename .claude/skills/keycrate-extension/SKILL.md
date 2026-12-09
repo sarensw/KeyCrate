@@ -5,7 +5,7 @@ description: Build or change a KeyCrate extension, a small WebAssembly program t
 
 # Build a KeyCrate extension
 
-KeyCrate is a Mac menu bar app: a hotkey shows a deck shaped like the keyboard, and each key runs an action. An extension adds actions with live content: a title, an SF Symbol, an app's icon or a meter on the key, and something that happens when it's pressed. KeyCrate's own keys are extensions too: opening apps and links, volume, the keyboard layout and system stats (`Extensions/` in the KeyCrate repo, each a short Rust program).
+KeyCrate is a Mac menu bar app: a hotkey shows a deck shaped like the keyboard, and each key runs an action. An extension adds actions with live content: a title, an SF Symbol, an app's icon or a meter on the key, and something that happens when it's pressed. KeyCrate's own keys are extensions too: opening apps and links, volume, the keyboard layout, emoji and system stats (`Extensions/` in the KeyCrate repo, each a short Rust program).
 
 An extension is a **WebAssembly program for WASI 0.1** (`wasm32-wasip1`), so any language that compiles to that works: Rust (recommended: small and fast), Go, TinyGo, C, Zig. KeyCrate runs it inside its own process while the deck is open, and for a moment whenever it readies the deck. It reads events as JSON lines on stdin and writes JSON lines on stdout. It has no network and no files of its own: it asks KeyCrate, which allows only what the manifest declares.
 
@@ -41,7 +41,7 @@ Installed extensions live in `~/.config/keycrate/extensions/<id>/`; there, only 
 - `version`: raise it with every change, so KeyCrate offers the update.
 - `network`: every host the extension talks to, and nothing more. KeyCrate refuses all others, and the user agrees to the list before installing. Entries are host names (`api.example.com`), a domain with its subdomains (`*.example.com`), or `local` for the user's own network: private IPv4 addresses and `.local` names, such as a Hue Bridge. Internet hosts need `https://`; `local` may use plain `http://`. Leave `network` out if it needs none.
 - `actions`: what the user can put on a key. `symbol` is an SF Symbol, shown until the extension sends its own. `color` (`#RRGGBB`) is its keys' color until the user picks one. `"repeats": true` makes the key press again and again while the user holds Shift and the key, like volume; leave it out for anything that shouldn't happen twice.
-- `settings`: what KeyCrate asks for in Settings, for each key; the values arrive with every event. Without a `type` it's a text field, with an optional `placeholder`. Types: `"app"`, an app, file or folder chosen in Finder (its path); `"input"`, a keyboard layout from a menu (an input source id, empty for the next one); `"volume"`, a mounted volume from a menu (a path, empty for the startup disk).
+- `settings`: what KeyCrate asks for in Settings, for each key; the values arrive with every event. Without a `type` it's a text field, with an optional `placeholder`. Types: `"app"`, an app, file or folder chosen in Finder (its path); `"emoji"`, a text field with an Emoji… button; `"input"`, a keyboard layout from a menu (an input source id, empty for the next one); `"volume"`, a mounted volume from a menu (a path, empty for the startup disk).
 
 ## 3. Events in (stdin)
 
@@ -66,10 +66,11 @@ Installed extensions live in `~/.config/keycrate/extensions/<id>/`; there, only 
 ```
 
 - `title`: short text under the icon (a key is small: about 10 characters). `""` shows none; until you send one, the key shows the action's name.
-- `symbol`: any SF Symbol name.
+- `symbol`: any SF Symbol name, or an emoji, which then fills the key.
 - `icon`: the path of an app, file or folder; its icon fills the key, as on Apps' keys.
 - `level` (0 to 1): fills the key from the bottom like a meter.
 - `open`: KeyCrate opens that app, file or URL. After a press only; otherwise KeyCrate ignores it.
+- `type`: KeyCrate types that text into the app in front, after a press. Only KeyCrate's own extensions may, for now.
 - Omitted fields keep their last value, also from one deck opening to the next. Send a line when something changes; once a second at most.
 - Write each line in one go and flush it. Write nothing else to stdout; stderr is for your debugging.
 

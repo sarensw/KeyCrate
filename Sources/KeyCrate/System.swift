@@ -14,7 +14,7 @@ enum Actions {
         case .goToFolder: GoToFolder.open()
         case .shell: shell(action.target)
         case .ext: break // the extension host delivers the press, and opens what it asks for
-        case .level, .back, .nextLevel, .previousLevel, .text: break // the deck handles these: they change what it shows, or type into your app
+        case .level, .back, .nextLevel, .previousLevel: break // the deck handles these: they change what it shows
         }
     }
 

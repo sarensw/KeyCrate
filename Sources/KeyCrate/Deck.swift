@@ -194,14 +194,13 @@ enum KeyIcon: String, Codable, CaseIterable {
 }
 
 struct KeyAction: Codable, Equatable {
-    /// What KeyCrate does itself. Everything else, opening apps and volume too, is an extension's action (`ext`).
+    /// What KeyCrate does itself. Everything else, opening apps, volume and emoji too, is an extension's action (`ext`).
     enum Kind: String, Codable, CaseIterable {
         case goToFolder // Finder's Go to Folder
         case shell, ext = "extension"
         case level   // target: the level's id; the deck shows that level's keys
         case back    // back to the main level
         case nextLevel, previousLevel // through Main and every level, and round again
-        case text    // target: text or an emoji, typed into the app in front
     }
     var action: Kind
     var target: String?   // shell: zsh command · text · level: its id · extension: "<id>/<action>"
@@ -245,6 +244,7 @@ struct KeyAction: Codable, Equatable {
         case "volumeDown": return KeyAction(action: .ext, target: "app.keycrate.audio/down")
         case "mute": return KeyAction(action: .ext, target: "app.keycrate.audio/mute")
         case "input": return KeyAction(action: .ext, target: "app.keycrate.keyboard-layout/switch", settings: given.map { ["layout": $0] })
+        case "text": return KeyAction(action: .ext, target: "app.keycrate.emoji/type", settings: given.map { ["text": $0] })
         default: return nil
         }
     }
@@ -290,8 +290,8 @@ struct Extension: Decodable, Equatable {
     struct Setting: Decodable, Equatable {
         var key: String
         var title: String
-        // none: a text field · "app": an app, file or folder, a path · "input": a keyboard layout's input source id
-        // (none = the next one) · "volume": a mounted volume, a path (none = the startup disk)
+        // none: a text field · "app": an app, file or folder, a path · "emoji": a text field with an Emoji… button
+        // · "input": a keyboard layout's input source id (none = the next one) · "volume": a mounted volume, a path (none = the startup disk)
         var type: String?
         var placeholder: String?    // a text field's hint
     }
@@ -306,6 +306,10 @@ struct Extension: Decodable, Equatable {
     var data: URL?              // its own folder, /data inside the module; not part of the manifest
 
     var module: URL? { folder?.appending(path: "plugin.wasm") }
+    /// Inside KeyCrate.app, not installed later: only these may type into your apps.
+    var bundled: Bool {
+        folder?.deletingLastPathComponent().standardizedFileURL.path == Bundle.main.resourceURL?.appending(path: "Extensions").standardizedFileURL.path
+    }
     func action(_ id: String) -> Action? { actions.first { $0.id == id } }
 
     /// How the install dialog and Settings name what it may reach; nil when it needs nothing.
@@ -323,6 +327,7 @@ struct ExtensionMessage: Decodable {
     var level: Double?
     var icon: String?           // the icon of this app, file or folder fills the key
     var open: String?           // ask KeyCrate to open an app, file or URL
+    var type: String?           // ask KeyCrate to type this into the app in front; KeyCrate's own extensions only
 }
 
 /// What an extension showed on a key. A title of "" means none; a missing one, the action's name.

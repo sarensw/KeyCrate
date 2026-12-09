@@ -16,9 +16,9 @@ enum Command {
         keycrate keys [--level <id>]           what each key of your deck does
         keycrate set <key> <action> [<target>] [--title <t>] [--color <#RRGGBB>] [--symbol <SF Symbol>] [--level <id>] [--<setting> <value>]
             <extension>/<action> (see: keycrate extensions), e.g. apps/open --app <path> · links/open --url <URL> · audio/up
-            · audio/down · audio/mute · keyboard-layout/switch [--layout <input source id>]
-            short for those: open <app, file or URL> · volumeUp · volumeDown · mute · input [<input source id>]
-            text <text or emoji> · shell <command> · goToFolder · level <id> · nextLevel · previousLevel · back
+            · audio/down · audio/mute · keyboard-layout/switch [--layout <input source id>] · emoji/type --text <emoji or text>
+            short for those: open <app, file or URL> · volumeUp · volumeDown · mute · input [<input source id>] · text <emoji or text>
+            shell <command> · goToFolder · level <id> · nextLevel · previousLevel · back
         keycrate clear <key> [--level <id>]
         keycrate decks                         every deck, and which one your keyboard shows
         keycrate import <file>                 a new deck from a KeyCrate layout or keyboard-layout-editor.com JSON
@@ -169,13 +169,13 @@ enum Command {
             let given = options.filter { settings.contains($0.key) }
             action?.settings = given.isEmpty ? nil : given
         } else if let moved = KeyAction.moved(kind, target: target) { // open, volumeUp…: the bundled extensions' actions now
-            if kind == "open", target.isEmpty { throw ConfigError(description: "open needs a target.\n\(usage)") }
+            if ["open", "text"].contains(kind), target.isEmpty { throw ConfigError(description: "\(kind) needs a target.\n\(usage)") }
             action = moved
         } else {
             guard let k = KeyAction.Kind(rawValue: kind), k != .ext else {
                 throw ConfigError(description: "Unknown action \(kind).\n\(usage)")
             }
-            if [.shell, .text, .level].contains(k), target.isEmpty { throw ConfigError(description: "\(kind) needs a target.\n\(usage)") }
+            if [.shell, .level].contains(k), target.isEmpty { throw ConfigError(description: "\(kind) needs a target.\n\(usage)") }
             if k == .level, store.config.level(target) == nil { throw ConfigError(description: "No level \(target).") }
             action = KeyAction(action: k, target: target.isEmpty ? nil : target)
         }
@@ -274,7 +274,6 @@ enum Command {
         let what: String = switch action.action {
         case .goToFolder, .back, .nextLevel, .previousLevel: action.action.rawValue
         case .shell: "shell \(action.target ?? "")"
-        case .text: "text \(action.target ?? "")"
         case .level: "level \(action.target ?? "")"
         case .ext:
             if let ref = action.extensionRef, let ext = store.extensions[ref.id], let act = ext.action(ref.action) {

@@ -15,7 +15,7 @@ until kc keys >/dev/null 2>&1; do :; done     # until it listens
 fail() { echo "FAIL: $1"; exit 1; }
 [ "$(kc set g open /System/Applications/Calculator.app)" = "G: app.keycrate.apps/open (Open app or file, Apps) --app /System/Applications/Calculator.app" ] || fail "set"
 [ "$(kc set o system-stats/cpu --title CPU)" = "O: app.keycrate.system-stats/cpu (CPU usage, System Stats), titled CPU" ] || fail "extension"
-[ "$(kc set q text "🎉" --level level-2)" = "Q: text 🎉" ] || fail "level"
+[ "$(kc set q text "🎉" --level level-2)" = "Q: app.keycrate.emoji/type (Type emoji or text, Emoji) --text 🎉" ] || fail "level"
 [ "$(kc set h goToFolder)" = "H: goToFolder" ] || fail "go to folder"
 kc set z bogus 2>/dev/null && fail "an unknown action must fail"
 kc set o system-stats/cpu --colour red 2>/dev/null && fail "an unknown option must fail"
