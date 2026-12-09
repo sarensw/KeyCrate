@@ -1,0 +1,11 @@
+{
+  "id": "app.keycrate.apps",
+  "name": "Apps",
+  "version": "1.0.0",
+  "author": "KeyCrate",
+  "description": "Open an app, a file or a folder. The key shows its icon.",
+  "actions": [
+    { "id": "open", "name": "Open app or file", "symbol": "arrow.up.forward.app", "color": "#2C2C2E",
+      "settings": [ { "key": "app", "title": "Open", "type": "app" } ] }
+  ]
+}

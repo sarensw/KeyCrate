@@ -8,18 +8,12 @@ import tb
 private let log = tb.Logger(subsystem: "app.KeyCrate", category: "actions")
 
 enum Actions {
-    /// `inBackground`: Shift holds the deck open for more keys, so what opens must not take the keyboard.
-    static func run(_ action: KeyAction, inBackground: Bool = false) {
+    static func run(_ action: KeyAction) {
         log.info("run action=\(action.action.rawValue, privacy: .public)")
         switch action.action {
-        case .open: open(action.target, inBackground: inBackground)
         case .goToFolder: GoToFolder.open()
-        case .volumeUp: Volume.step(+1)
-        case .volumeDown: Volume.step(-1)
-        case .mute: Volume.muted.toggle()
-        case .input: Input.select(action.target)
         case .shell: shell(action.target)
-        case .ext: break // the extension host delivers the press
+        case .ext: break // the extension host delivers the press, and opens what it asks for
         case .level, .back, .nextLevel, .previousLevel, .text: break // the deck handles these: they change what it shows, or type into your app
         }
     }
@@ -123,6 +117,7 @@ enum Volume {
 /// Keyboard layouts / input sources via Text Input Sources (Carbon, still the only API for it).
 enum Input {
     static var currentName: String { property(current, kTISPropertyLocalizedName) }
+    static var currentID: String { property(current, kTISPropertyInputSourceID) }
 
     /// The layouts enabled in System Settings, for the Settings picker.
     static func enabled() -> [(id: String, name: String)] {

@@ -6,17 +6,24 @@ import WasmKitWASI
 
 private let log = tb.Logger(subsystem: "app.KeyCrate", category: "extensions")
 
-/// Runs extensions while the deck is open. Each is a WebAssembly module (WASI 0.1) that runs inside KeyCrate on a thread
-/// of its own and talks JSON lines over stdin/stdout. Protocol: .claude/skills/keycrate-extension/SKILL.md.
-/// A closed deck means no extension runs.
+/// Runs extensions while the deck is open, and for a moment whenever KeyCrate readies it, so their keys are drawn
+/// before it shows. Each is a WebAssembly module (WASI 0.1) that runs inside KeyCrate on a thread of its own and talks
+/// JSON lines over stdin/stdout. Protocol: .claude/skills/keycrate-extension/SKILL.md.
 final class ExtensionHost {
-    var onMessage: (ExtensionMessage) -> Void = { _ in }
+    var onMessage: (_ id: String, ExtensionMessage) -> Void = { _, _ in }
     var trace: ((String) -> Void)?   // every line in and out, for `keycrate check`
     private var running: [String: Runner] = [:]
 
     func send(_ ext: Extension, _ event: [String: Any]) {
         if running[ext.id] == nil {
-            running[ext.id] = Runner(ext, deliver: { [weak self] in self?.onMessage($0) }, trace: trace)
+            running[ext.id] = Runner(ext, deliver: { [weak self] runner, message in
+                guard let self else { return }
+                var message = message
+                if let newer = running[ext.id], newer !== runner { // a run that started since speaks for the keys now
+                    (message.title, message.symbol, message.level, message.icon) = (nil, nil, nil, nil)
+                }
+                onMessage(ext.id, message)
+            }, trace: trace)
         }
         running[ext.id]?.send(event)
     }
@@ -37,7 +44,7 @@ final class ExtensionHost {
 /// its thread, its stdout reader and its requests in flight hold on to it.
 private final class Runner {
     private let ext: Extension
-    private let deliver: (ExtensionMessage) -> Void
+    private let deliver: (Runner, ExtensionMessage) -> Void
     private let trace: ((String) -> Void)?
     private let input = Pipe(), output = Pipe()
     private let writes = DispatchQueue(label: "app.KeyCrate.extension") // a full pipe blocks this queue, never the deck
@@ -45,9 +52,10 @@ private final class Runner {
     private var cpu = CPUSampler()
     private var pending = 0                       // requests not answered yet
     private var lastActivity = ContinuousClock.now
-    private var closing = false, inputClosed = false, ended = false
+    private var pressed: ContinuousClock.Instant?  // the last press of one of its keys
+    private var inputClosed = false, ended = false
 
-    init(_ ext: Extension, deliver: @escaping (ExtensionMessage) -> Void, trace: ((String) -> Void)?) {
+    init(_ ext: Extension, deliver: @escaping (Runner, ExtensionMessage) -> Void, trace: ((String) -> Void)?) {
         self.ext = ext
         self.deliver = deliver
         self.trace = trace
@@ -77,6 +85,7 @@ private final class Runner {
     func send(_ message: [String: Any]) {
         guard !inputClosed, !ended, let data = try? JSONSerialization.data(withJSONObject: message) else { return }
         lastActivity = .now
+        if message["event"] as? String == "press" { pressed = .now }
         trace?("-> " + String(decoding: data, as: UTF8.self))
         writes.async { [input] in try? input.fileHandleForWriting.write(contentsOf: data + Data([0x0A])) }
     }
@@ -84,9 +93,12 @@ private final class Runner {
     /// The deck closed: no more events. stdin closes once the extension has been quiet for half a second with no request
     /// in flight, so a press can still finish its work (an HTTP call, then another), or 10 seconds after at the latest.
     func finish() {
-        closing = true
         closeWhenQuiet(by: .now + .seconds(10))
     }
+
+    /// Opening something and changing the Mac's settings (volume, layout) are for presses: never on their own, when the
+    /// deck opens or while KeyCrate readies it. Ten seconds after one leaves room for a request first.
+    private var mayChangeThings: Bool { pressed.map { ContinuousClock.now - $0 < .seconds(10) } ?? false }
 
     private func closeWhenQuiet(by deadline: ContinuousClock.Instant) {
         let quiet = pending == 0 && ContinuousClock.now - lastActivity > .milliseconds(500)
@@ -155,11 +167,12 @@ private final class Runner {
             trace?("!! neither a request nor a key update: \"key\" is missing")
             return
         }
-        if closing { // the deck closed: only what a press asked for still counts
-            guard message.open != nil else { return }
-            (message.title, message.symbol, message.level) = (nil, nil, nil)
+        if message.open != nil, !mayChangeThings {
+            log.error("extension opened without a press id=\(self.ext.id, privacy: .public)")
+            trace?("!! \"open\" without a press of one of its keys: ignored")
+            message.open = nil
         }
-        deliver(message)
+        deliver(self, message)
     }
 
     /// Requests are the extension's only way out of its sandbox. Each answer is an event on stdin with the request's id.
@@ -168,6 +181,17 @@ private final class Runner {
         switch request {
         case "system":
             reply.merge(SystemNumbers.read(volume: object["volume"] as? String, cpu: &cpu)) { $1 }
+        case "audio" where mayChangeThings || ["step", "volume", "muted"].allSatisfy({ object[$0] == nil }):
+            if let step = object["step"] as? Double { Volume.step(Float(step)) }
+            if let volume = object["volume"] as? Double { Volume.level = Float(volume) }
+            if object["muted"] as? String == "toggle" { Volume.muted.toggle() } else if let muted = object["muted"] as? Bool { Volume.muted = muted }
+            reply.merge(["volume": Double(Volume.level), "muted": Volume.muted]) { $1 }
+        case "input" where mayChangeThings || object["select"] == nil:
+            if let source = object["select"] as? String { Input.select(source == "next" ? nil : source) }
+            reply.merge(["name": Input.currentName, "source": Input.currentID]) { $1 }
+        case "audio", "input":
+            reply["error"] = "Only a press of one of your keys may change the \(request == "audio" ? "volume" : "keyboard layout")."
+            trace?("!! \(request) changed without a press of one of its keys: refused")
         case "http":
             pending += 1
             return HTTP.perform(object, allowed: ext.network ?? []) { [self] answer in
@@ -178,7 +202,7 @@ private final class Runner {
                 }
             }
         default:
-            reply["error"] = "KeyCrate has no request \"\(request)\". Requests: system, http."
+            reply["error"] = "KeyCrate has no request \"\(request)\". Requests: system, http, audio, input."
         }
         send(reply)
     }

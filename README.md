@@ -25,13 +25,24 @@ Everything is saved to `~/.config/keycrate/config.json`, which is also fine to e
 
 | action | target | notes |
 |---|---|---|
-| `open` | app/file/folder path, or a URL (`raycast://…`, `https://…`) | closes the deck |
-| `goToFolder` | — | Finder's Go to Folder (⇧⌘G). Closes the deck, even while you hold Shift. Needs Accessibility access, which macOS asks for once |
-| `volumeUp` / `volumeDown` | — | hold Shift to tap again or hold the key. The two keys form one slider |
-| `mute` | — | toggles |
-| `input` | input source ID, e.g. `com.apple.keylayout.German` | empty = next enabled layout |
+| `extension` | `<extension id>/<action id>`, plus `settings` | opening apps and links, volume and the keyboard layout too: see the table below and Extensions |
+| `text` | text or an emoji | typed into the app in front |
 | `shell` | zsh command (login shell) | e.g. `shortcuts run "My Shortcut"` |
-| `extension` | `<extension id>/<action id>`, plus optional `settings` | see Extensions |
+| `goToFolder` | — | Finder's Go to Folder (⇧⌘G). Closes the deck, even while you hold Shift. Needs Accessibility access, which macOS asks for once |
+| `level`, `back`, `nextLevel`, `previousLevel` | a level's id for `level` | more keys behind one key |
+
+The bundled extensions' actions, for example `"b": {"action": "extension", "target": "app.keycrate.apps/open", "settings": {"app": "/Applications/Safari.app"}}`:
+
+| target | settings | notes |
+|---|---|---|
+| `app.keycrate.apps/open` | `app`: an app, file or folder | the key shows its icon |
+| `app.keycrate.links/open` | `url`: `https://…`, `raycast://…` | |
+| `app.keycrate.audio/up`, `…/down` | — | hold Shift to tap again or hold the key. The two keys form one slider |
+| `app.keycrate.audio/mute` | — | toggles |
+| `app.keycrate.keyboard-layout/switch` | `layout`: an input source ID, e.g. `com.apple.keylayout.German` | none = the next enabled layout |
+| `app.keycrate.system-stats/cpu`, `…/memory`, `…/storage` | `volume` for storage: a path | press for Activity Monitor or Disk Utility |
+
+Configs from before these were extensions still work: KeyCrate reads `open`, `volumeUp`, `volumeDown`, `mute` and `input` as these actions, and writes them that way when it saves.
 
 The hotkey is `"hotkey": "cmd+space"` (JSON only for now). Pick a shortcut no other app uses: macOS lets several apps register the same one, and both react. With Raycast also on ⌘Space, for example, your typing goes nowhere after the deck closes until you click.
 
@@ -55,7 +66,7 @@ When you change a look, appearance or the key size, a real deck shows it at the 
 
 Per key, next to its action:
 
-- `"color"`: the key's background, like `"#C8352E"`. Without one, the action kind picks it: green for volume, orange for mute, and so on.
+- `"color"`: the key's background, like `"#C8352E"`. Without one, its action picks it: green for volume, orange for mute, and so on.
 - `"icon"`: `"app"` (default for apps: the app's own icon over the whole key, or whole in the middle of a wider key), `"symbol"` or `"image"` (with `"image"`, a file path).
 - `"symbol"`: any SF Symbol name, instead of the default.
 - `"look"`: this key's own look.
@@ -106,7 +117,7 @@ KeyCrate's own binary is a command line. The running app does the work, so the c
 KC=/Applications/KeyCrate.app/Contents/MacOS/KeyCrate
 $KC keys                                       # what each key of your deck does
 $KC set o system-stats/cpu --title CPU         # an extension action
-$KC set f open /System/Library/CoreServices/Finder.app
+$KC set f apps/open --app /System/Library/CoreServices/Finder.app   # or short: open <path>
 $KC set q text 🎉 --level level-2
 $KC clear g
 $KC search hue && $KC install app.keycrate.hue  # installing waits for your OK in KeyCrate
@@ -119,9 +130,9 @@ Settings → General → AI assistants adds the KeyCrate skill to Claude Code (`
 ## Extensions
 
 An extension is a small WebAssembly program (WASI 0.1, so Rust, Go, C, Zig…) with a `manifest.json`:
-- KeyCrate runs it inside its own process with [WasmKit](https://github.com/swiftwasm/WasmKit), only while the deck is open, and talks to it in JSON lines over stdin/stdout. A closed deck means no extension runs.
-- It puts live content on keys (title, SF Symbol, meter), and asks KeyCrate for the rest: CPU, memory and disk numbers, HTTP to the hosts its manifest lists, opening an app or URL. It sees no files but its own `/data` folder.
-- **Bundled:** `Extensions/system-stats` (Rust), which shows CPU on O and memory on L and opens Activity Monitor when pressed. Its Free space action shows what's left on the startup disk or a volume you pick, and opens Disk Utility.
+- KeyCrate runs it inside its own process with [WasmKit](https://github.com/swiftwasm/WasmKit) while the deck is open, and talks to it in JSON lines over stdin/stdout. It also runs for a moment whenever KeyCrate readies the deck (at launch, after a change), and KeyCrate keeps what its keys show, so they're drawn from the deck's first frame.
+- It puts content on keys (title, SF Symbol, an app's icon, meter), and asks KeyCrate for the rest: CPU, memory and disk numbers, the volume, the keyboard layout, HTTP to the hosts its manifest lists, opening an app or URL. Opening something and changing the volume or layout work only after a press of its key. It sees no files but its own `/data` folder.
+- **Bundled:** everything on a key is an extension, KeyCrate's own too, each a short Rust program in `Extensions/`: Apps (an app, file or folder, with its icon), Links, Audio (volume up and down as one slider, and mute), Keyboard Layout, and System Stats (CPU, memory and free space on the startup disk or a volume you pick; pressed, they open Activity Monitor or Disk Utility).
 - **Marketplace:** [keycrate-marketplace](https://github.com/sarensw/keycrate-marketplace) builds extensions from reviewed source, like Philips Hue. Settings → Extensions → Browse installs them, after you agree to what they connect to.
 - **Your own:** they go in `~/.config/keycrate/extensions/<id>/`.
 - **Building one:** the protocol, templates and test steps are in [`.claude/skills/keycrate-extension/SKILL.md`](.claude/skills/keycrate-extension/SKILL.md), also printed by `keycrate guide`. Claude Code picks it up in this repo, so you can ask it to "make a KeyCrate key that shows my battery". Other assistants can read the same file.

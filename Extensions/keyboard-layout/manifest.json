@@ -1,0 +1,11 @@
+{
+  "id": "app.keycrate.keyboard-layout",
+  "name": "Keyboard Layout",
+  "version": "1.0.0",
+  "author": "KeyCrate",
+  "description": "Switch to the next keyboard layout, or to one you pick. The key shows the layout you type with.",
+  "actions": [
+    { "id": "switch", "name": "Switch keyboard layout", "symbol": "globe", "color": "#3A3A3C",
+      "settings": [ { "key": "layout", "title": "Layout", "type": "input" } ] }
+  ]
+}

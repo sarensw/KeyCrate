@@ -25,7 +25,7 @@ struct InstalledPane: View {
             } header: {
                 Text("Installed")
             } footer: {
-                Text("Extensions are WebAssembly. They run sealed off inside KeyCrate, only while a deck shows one of their keys, and connect only to what you agreed to when you installed them.")
+                Text("Extensions are WebAssembly, KeyCrate's own too. They run sealed off inside KeyCrate while the deck is open, and for a moment when it changes, so their keys are ready. They open things or change the volume only when you press one of their keys, and connect only to what you agreed to when you installed them.")
             }
             Section {
                 LabeledContent("Your extensions") {

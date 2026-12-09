@@ -5,9 +5,9 @@ description: Build or change a KeyCrate extension, a small WebAssembly program t
 
 # Build a KeyCrate extension
 
-KeyCrate is a Mac menu bar app: a hotkey shows a deck shaped like the keyboard, and each key runs an action. An extension adds actions with live content: a title, an SF Symbol and a meter on the key, and something that happens when it's pressed.
+KeyCrate is a Mac menu bar app: a hotkey shows a deck shaped like the keyboard, and each key runs an action. An extension adds actions with live content: a title, an SF Symbol, an app's icon or a meter on the key, and something that happens when it's pressed. KeyCrate's own keys are extensions too: opening apps and links, volume, the keyboard layout and system stats (`Extensions/` in the KeyCrate repo, each a short Rust program).
 
-An extension is a **WebAssembly program for WASI 0.1** (`wasm32-wasip1`), so any language that compiles to that works: Rust (recommended: small and fast), Go, TinyGo, C, Zig. KeyCrate runs it inside its own process while the deck is open. It reads events as JSON lines on stdin and writes JSON lines on stdout. It has no network and no files of its own: it asks KeyCrate, which allows only what the manifest declares.
+An extension is a **WebAssembly program for WASI 0.1** (`wasm32-wasip1`), so any language that compiles to that works: Rust (recommended: small and fast), Go, TinyGo, C, Zig. KeyCrate runs it inside its own process while the deck is open, and for a moment whenever it readies the deck. It reads events as JSON lines on stdin and writes JSON lines on stdout. It has no network and no files of its own: it asks KeyCrate, which allows only what the manifest declares.
 
 ## 1. Folder
 
@@ -31,8 +31,8 @@ Installed extensions live in `~/.config/keycrate/extensions/<id>/`; there, only 
   "description": "The temperature where you are. Press for the forecast.",
   "network": ["api.open-meteo.com"],
   "actions": [
-    { "id": "now", "name": "Temperature", "symbol": "thermometer.medium",
-      "settings": [ { "key": "place", "title": "Latitude, longitude" } ] }
+    { "id": "now", "name": "Temperature", "symbol": "thermometer.medium", "color": "#1E6FB5",
+      "settings": [ { "key": "place", "title": "Latitude, longitude", "placeholder": "52.52,13.41" } ] }
   ]
 }
 ```
@@ -40,8 +40,8 @@ Installed extensions live in `~/.config/keycrate/extensions/<id>/`; there, only 
 - `id`: reverse-DNS, lowercase, globally unique. In the marketplace, the folder is named like it.
 - `version`: raise it with every change, so KeyCrate offers the update.
 - `network`: every host the extension talks to, and nothing more. KeyCrate refuses all others, and the user agrees to the list before installing. Entries are host names (`api.example.com`), a domain with its subdomains (`*.example.com`), or `local` for the user's own network: private IPv4 addresses and `.local` names, such as a Hue Bridge. Internet hosts need `https://`; `local` may use plain `http://`. Leave `network` out if it needs none.
-- `actions`: what the user can put on a key. `symbol` is an SF Symbol, shown until the extension sends its own.
-- `settings`: text fields that KeyCrate shows for the key in Settings; their values arrive with every event. `"type": "volume"` shows a menu of the mounted volumes instead; its value is a path, empty for the startup disk.
+- `actions`: what the user can put on a key. `symbol` is an SF Symbol, shown until the extension sends its own. `color` (`#RRGGBB`) is its keys' color until the user picks one. `"repeats": true` makes the key press again and again while the user holds Shift and the key, like volume; leave it out for anything that shouldn't happen twice.
+- `settings`: what KeyCrate asks for in Settings, for each key; the values arrive with every event. Without a `type` it's a text field, with an optional `placeholder`. Types: `"app"`, an app, file or folder chosen in Finder (its path); `"input"`, a keyboard layout from a menu (an input source id, empty for the next one); `"volume"`, a mounted volume from a menu (a path, empty for the startup disk).
 
 ## 3. Events in (stdin)
 
@@ -52,9 +52,9 @@ Installed extensions live in `~/.config/keycrate/extensions/<id>/`; there, only 
 {"event": "response", "id": "1", "status": 200, "body": "{…}", "headers": {"content-type": "application/json"}}
 ```
 
-- `appear`: one per key that shows one of your actions, when the deck opens. `key` is the key's legend in lowercase; it names the key in your replies.
-- `tick`: once a second while the deck is open, the first one 0.4 s after it opens. Live keys update on it; you need no timer.
-- `press`: the user pressed that key. The deck usually closes on a press; what you still do (a request, then another) may finish.
+- `appear`: one per key with one of your actions, on every level and deck, when the deck opens. KeyCrate also sends them while it readies the deck in the background (at launch, after a change in Settings, after switching the keyboard layout), and keeps what you show then: the deck shows it from its first frame. Keys with the same action and settings are one key to you. `key` is that key's id; use it in your replies.
+- `tick`: once a second while the deck is on screen, the first one 0.4 s after it opens. Live keys update on it; you need no timer.
+- `press`: the user pressed that key. The deck usually closes on a press; what you still do (a request, then another) may finish. Only a press lets you open something or change the volume or the keyboard layout, for 10 seconds after it.
 - `response`: the answer to one of your requests, with its `id`. See 5.
 - **EOF on stdin**: the deck is gone and nothing you asked for is still open. Return from `main`. After 2 more seconds KeyCrate stops you.
 
@@ -65,11 +65,12 @@ Installed extensions live in `~/.config/keycrate/extensions/<id>/`; there, only 
 {"key": "o", "open": "https://open-meteo.com"}
 ```
 
-- `title`: short text under the icon (a key is small: about 10 characters).
+- `title`: short text under the icon (a key is small: about 10 characters). `""` shows none; until you send one, the key shows the action's name.
 - `symbol`: any SF Symbol name.
+- `icon`: the path of an app, file or folder; its icon fills the key, as on Apps' keys.
 - `level` (0 to 1): fills the key from the bottom like a meter.
-- `open`: KeyCrate opens that app, file or URL.
-- Omitted fields keep their last value. Send a line when something changes; once a second at most.
+- `open`: KeyCrate opens that app, file or URL. After a press only; otherwise KeyCrate ignores it.
+- Omitted fields keep their last value, also from one deck opening to the next. Send a line when something changes; once a second at most.
 - Write each line in one go and flush it. Write nothing else to stdout; stderr is for your debugging.
 
 ## 5. Requests to KeyCrate
@@ -92,6 +93,27 @@ Answer: `{"event": "response", "id": "1", "status": 200, "body": "…", "headers
 ```
 
 Answer: `{"event": "response", "id": "s", "cpu": 0.12, "memory": 0.62, "disk": {"free": 182000000000, "total": 994000000000}}`. `cpu` is the share of CPU time in use since your previous system request (missing in the first quarter second), `memory` the share of memory in use, `disk` the free and total bytes of `volume` (default `/`), or `null` when nothing is mounted there.
+
+**audio**, the Mac's output volume:
+
+```json
+{"id": "a", "request": "audio"}
+{"id": "a", "request": "audio", "step": 1}
+{"id": "a", "request": "audio", "muted": "toggle"}
+```
+
+Answer: `{"event": "response", "id": "a", "volume": 0.5, "muted": false}`, after the change. `step` moves the volume like the volume keys, in 16 steps (`1` up, `-1` down), and a step up turns the sound back on. `volume` (0 to 1) sets it, `muted` is `true`, `false` or `"toggle"`.
+
+**input**, the keyboard layout:
+
+```json
+{"id": "k", "request": "input"}
+{"id": "k", "request": "input", "select": "com.apple.keylayout.German"}
+```
+
+Answer: `{"event": "response", "id": "k", "name": "German", "source": "com.apple.keylayout.German"}`, the layout in use after the change. `select` takes an input source id, or `"next"` for the next enabled one.
+
+Changes (`step`, `volume`, `muted`, `select`) work only after a press of one of your keys. Otherwise the answer has an `error`.
 
 ## 6. What else the extension has
 
@@ -259,7 +281,7 @@ $KC check path/to/com.example.weather                       # appear, two ticks,
 $KC check path/to/com.example.weather --press now --place "48.14,11.58"   # also a press, and a setting
 ```
 
-It runs the extension the way the deck does, with real requests, and ends with `OK` or a list of problems. Fix them and run it again. A press really happens (lights switch), but `open` is only printed.
+It runs the extension the way the deck does, with real requests, and ends with `OK` or a list of problems. Fix them and run it again. Each action gets a key of its own, named `a`, `b`, `c`… A press really happens (lights switch, the volume changes), but `open` is only printed.
 
 ## 10. Use it
 
@@ -271,7 +293,7 @@ Open a pull request to github.com/sarensw/keycrate-marketplace that adds `extens
 
 ## Rules
 
-- First reply within a second of `appear` or the first `tick`.
+- First reply within a second of `appear` or the first `tick`. If you can show something without asking anyone (a name, an icon), send it on `appear`: that's what the deck shows on its first frame.
 - No UI of its own. The key is the UI; `open` hands off to an app or a web page.
 - List every host in `network`, and send the user's settings or data only to the service they are for.
 - Never show secrets in `title`. Keep tokens, the user's or a service's, in `/data`.

@@ -76,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hidesOnDeactivate = false
-        panel.contentView = NSHostingView(rootView: PanelView(deck: deck) { [weak self] in self?.settingsFromDeck() })
+        panel.contentView = NSHostingView(rootView: PanelView(deck: deck, store: store) { [weak self] in self?.settingsFromDeck() })
         // A borderless NSPanel never becomes key: after a press, the panel hands your typing back and the key stays here.
         shelf = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         shelf.level = .floating
@@ -86,9 +86,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shelf.hasShadow = false
         shelf.hidesOnDeactivate = false
         shelf.ignoresMouseEvents = true
-        shelf.contentView = NSHostingView(rootView: ShelfView(deck: deck))
+        shelf.contentView = NSHostingView(rootView: ShelfView(deck: deck, store: store))
         signal(SIGPIPE, SIG_IGN) // an extension that quits early must not take KeyCrate down with it
-        host.onMessage = { [weak self] in self?.received($0) }
+        host.onMessage = { [weak self] in self?.received($1, from: $0) }
         Command.listen(store: store)
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: panel, queue: .main) { [weak self] _ in
             guard let self, let start = showing, panel.occlusionState.contains(.visible) else { return }
@@ -121,8 +121,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         ready() // the first ⌘Space shouldn't pay for SwiftUI's first layout either
         log.info("launched")
-        if CommandLine.arguments.contains("--show") { // dev: open without the hotkey; `--level level-2` on a level
-            show(level: CommandLine.arguments.firstIndex(of: "--level").flatMap { CommandLine.arguments.dropFirst($0 + 1).first })
+        // dev: open without the hotkey; `--show 0.5` half a second later, like a ⌘Space; `--level level-2` on a level
+        if let i = CommandLine.arguments.firstIndex(of: "--show") {
+            let delay = CommandLine.arguments.dropFirst(i + 1).first.flatMap(Double.init) ?? 0
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [self] in
+                show(level: CommandLine.arguments.firstIndex(of: "--level").flatMap { CommandLine.arguments.dropFirst($0 + 1).first })
+            }
         }
         if CommandLine.arguments.contains("--settings") { openSettings() }
         // dev: `--show --press r` presses R a second later, without touching the keyboard
@@ -175,6 +179,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard prepared != inputs(deck: id) else { return }
         deck.level = nil
         prepare(keyboard: id)
+        // What the extensions' keys show is drawn now, not after the deck is on screen: app icons, the layout's name.
+        // They run until they've been quiet for half a second; what they showed stays (Store.faces).
+        startExtensions()
+        host.stopAll()
         log.info("deck readied keyboard=\(id, privacy: .public)")
     }
 
@@ -224,7 +232,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         deck.look = settings.look ?? store.config.look
         deck.appearance = settings.appearance ?? store.config.appearance
         deck.extensions = store.extensions
-        deck.system = .read()
     }
 
     /// Sizes the panel to what it shows, the keyboard or silent mode's shelf, and puts it on the deck's spot,
@@ -288,12 +295,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let wanted = store.config.level(level) { open(level: wanted) } // like its key on the deck
         panel.makeKeyAndOrderFront(nil)
         if deck.silent { shelf.orderFrontRegardless() }
-        // The volume and the extensions follow the first frame: right after Core Animation (order 2,000,000) commits it.
-        // Audio, input sources and launching processes can take long in an app that was swapped out.
+        // The extensions follow the first frame, which shows what they showed last: right after Core Animation
+        // (order 2,000,000) commits it. Starting them can take long in an app that was swapped out.
         let later = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, 2_000_001) { [self] _, _ in
             guard panel.isVisible else { return } // closed again meanwhile
-            let system = SystemState.read()
-            if deck.system != system { deck.system = system }
             startExtensions()
             // The first tick soon, so live keys fill in right away; then once a second.
             let timer = Timer(fire: Date().addingTimeInterval(0.4), interval: 1, repeats: true) { [weak self] _ in self?.host.tick() }
@@ -303,7 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), later, .commonModes)
         let ms = (ContinuousClock.now - start) / .milliseconds(1)
-        log.info("deck shown keyboard=\(self.deck.keyboard, privacy: .public) type=\(type ?? "unknown", privacy: .public) reused=\(reused, privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public) ms=\(ms, privacy: .public)")
+        log.info("deck shown keyboard=\(self.deck.keyboard, privacy: .public) type=\(type ?? "unknown", privacy: .public) reused=\(reused, privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public) faces=\(self.store.faces.count, privacy: .public) ms=\(ms, privacy: .public)")
     }
 
     private func hide() {
@@ -319,7 +324,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ticking?.invalidate()
         ticking = nil
         host.stopAll()
-        deck.live = [:]
         deck.pressed = nil
         deck.level = nil
         deck.message = store.error
@@ -382,25 +386,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openSettings()
     }
 
-    /// Tells each extension which of its actions sit on the keys of the keyboard on screen.
+    /// Tells each extension about every key with one of its actions, on every level and deck, so all of them show
+    /// what they should, here and in Settings. A key is its face id to the extension (KeyAction.face).
     private func startExtensions() {
-        for (label, action) in store.config.keys {
-            guard let ref = action.extensionRef, deck.layout.code(for: label) != nil, let ext = store.extensions[ref.id] else { continue }
-            host.send(ext, ["event": "appear", "key": label, "action": ref.action, "settings": action.settings ?? [:]])
+        var told = Set<String>()
+        for action in store.config.keys.values + store.config.levels.flatMap(\.keys.values) {
+            guard let face = action.face, told.insert(face).inserted, let ref = action.extensionRef, let ext = store.extensions[ref.id] else { continue }
+            host.send(ext, ["event": "appear", "key": face, "action": ref.action, "settings": action.settings ?? [:]])
         }
     }
 
-    private func received(_ message: ExtensionMessage) {
-        if let target = message.open { // also after the press closed the deck
+    private func received(_ message: ExtensionMessage, from id: String) {
+        if let target = message.open { // after a press (ExtensionHost checks), also once it closed the deck
             Actions.open(target, inBackground: holding != nil)
             if holding != nil { front = target }
         }
-        guard panel.isVisible else { return }
-        var live = deck.live[message.key] ?? Live()
-        if let title = message.title { live.title = title }
-        if let symbol = message.symbol { live.symbol = symbol }
-        if let level = message.level { live.level = level }
-        deck.live[message.key] = live
+        guard message.key.hasPrefix(id + "/") else { return } // its own keys only: a face id starts with the extension's id
+        var face = store.faces[message.key] ?? Live()
+        if let title = message.title { face.title = title }
+        if let symbol = message.symbol { face.symbol = symbol }
+        if let level = message.level { face.level = level }
+        if let icon = message.icon { face.icon = icon }
+        if store.faces[message.key] != face { store.faces[message.key] = face }
     }
 
     private func press(_ event: NSEvent) {
@@ -439,21 +446,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let ref = action.extensionRef
         let ext = ref.flatMap { store.extensions[$0.id] }
         // Every key closes the deck, unless Shift is down: then it stays for more presses (volume, moving windows)
-        // until Shift comes up. Holding the key repeats it.
+        // until Shift comes up. Holding the key repeats it, if its action says so (volume does, opening an app doesn't).
         // Go to Folder is for typing in, so it closes the deck either way.
         let held = event.modifierFlags.contains(.shift) && action.action != .goToFolder
-        if event.isARepeat, !held || action.action == .open { return } // held down, volume goes on, but an app opens once
+        let repeats = ref.map { ext?.action($0.action)?.repeats == true } ?? true
+        if event.isARepeat, !held || !repeats { return }
         if let ref {
-            guard let ext, let label = deck.layout.keys.first(where: { $0.code == code })?.label?.lowercased() else {
-                return say("Extension \(ref.id) is not installed")
-            }
+            guard let ext, let face = action.face else { return say("Extension \(ref.id) is not installed") }
             // Before hiding: closing the deck closes the extension's stdin, and the press must get there first.
-            host.send(ext, ["event": "press", "key": label, "action": ref.action, "settings": action.settings ?? [:]])
+            host.send(ext, ["event": "press", "key": face, "action": ref.action, "settings": action.settings ?? [:]])
         }
         if deck.showsShelf { deck.pressed = code }
         if held {
             hold()
-            if action.action == .open { front = action.target }
         } else if deck.showsShelf {
             handBack()
             hide(after: 0.5)
@@ -461,8 +466,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hide()
         }
         if action.action == .text, let text = action.target { type(text, held: held) }
-        Actions.run(action, inBackground: held)
-        if held || deck.showsShelf { deck.system = .read() } // what's still on screen shows the result: volume, muted, the new layout
+        Actions.run(action)
         log.info("action ran kind=\(action.action.rawValue, privacy: .public) held=\(held, privacy: .public) shelf=\(self.deck.showsShelf, privacy: .public) key=\(self.panel.isKeyWindow, privacy: .public)")
     }
 
