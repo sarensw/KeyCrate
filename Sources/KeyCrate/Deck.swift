@@ -190,26 +190,26 @@ enum Appearance: String, Codable, CaseIterable {
 
 /// What a key shows as its picture.
 enum KeyIcon: String, Codable, CaseIterable {
-    case app, symbol, image
+    case app, symbol, image  // app: the icon an extension shows, like Apps does for the app it opens
 }
 
 struct KeyAction: Codable, Equatable {
+    /// What KeyCrate does itself. Everything else, opening apps and volume too, is an extension's action (`ext`).
     enum Kind: String, Codable, CaseIterable {
-        case open
         case goToFolder // Finder's Go to Folder
-        case volumeUp, volumeDown, mute, input, shell, ext = "extension"
+        case shell, ext = "extension"
         case level   // target: the level's id; the deck shows that level's keys
         case back    // back to the main level
         case nextLevel, previousLevel // through Main and every level, and round again
         case text    // target: text or an emoji, typed into the app in front
     }
     var action: Kind
-    var target: String?   // open: path or URL · input: input source ID (empty = next) · shell: zsh command · extension: "<id>/<action>"
+    var target: String?   // shell: zsh command · text · level: its id · extension: "<id>/<action>"
     var title: String?
     var settings: [String: String]?  // extension actions only, as the manifest declares them
     // How the key looks. Everything is optional: missing fields mean the defaults.
     var color: String?               // "#RRGGBB", the key's background
-    var icon: KeyIcon?               // open-app keys default to the app's own icon, everything else to a symbol
+    var icon: KeyIcon?               // keys whose extension shows an icon (Apps) default to it, everything else to a symbol
     var symbol: String?              // SF Symbol name, instead of the default one
     var image: String?               // a picture file, for icon == .image
     var look: Look?                  // overrides the deck's look for this key
@@ -220,6 +220,60 @@ struct KeyAction: Codable, Equatable {
         guard action == .ext, let target, let slash = target.firstIndex(of: "/") else { return nil }
         return (String(target[..<slash]), String(target[target.index(after: slash)...]))
     }
+
+    /// Who this key is to its extension, and what it showed last (Store.faces): keys with the same action and settings
+    /// are one key. The settings go in as a hash, so their values (a token?) stay out of the id.
+    var face: String? {
+        guard action == .ext, let target else { return nil }
+        guard let settings, !settings.isEmpty else { return target }
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325 // FNV-1a: the same id in every run, should an extension keep state by it
+        for byte in settings.sorted(by: { $0.key < $1.key }).flatMap({ Array("\($0.key)=\($0.value)\n".utf8) }) {
+            hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3
+        }
+        return target + "#" + String(hash, radix: 36)
+    }
+
+    /// Kinds from before they became the bundled extensions' actions (#73), for old configs and `keycrate set`.
+    static func moved(_ kind: String, target: String?) -> KeyAction? {
+        let given = target.flatMap { $0.isEmpty ? nil : $0 }
+        switch kind {
+        case "open":
+            let link = given?.contains("://") == true // anything with a scheme opens as a URL, see Actions.url(for:)
+            return KeyAction(action: .ext, target: link ? "app.keycrate.links/open" : "app.keycrate.apps/open",
+                             settings: given.map { [link ? "url" : "app": $0] })
+        case "volumeUp": return KeyAction(action: .ext, target: "app.keycrate.audio/up")
+        case "volumeDown": return KeyAction(action: .ext, target: "app.keycrate.audio/down")
+        case "mute": return KeyAction(action: .ext, target: "app.keycrate.audio/mute")
+        case "input": return KeyAction(action: .ext, target: "app.keycrate.keyboard-layout/switch", settings: given.map { ["layout": $0] })
+        default: return nil
+        }
+    }
+}
+
+extension KeyAction {
+    /// As written, and the kinds that moved to extensions (`moved`) as the extension actions they are now.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let kind = try c.decode(String.self, forKey: .action)
+        action = .ext
+        target = try c.decodeIfPresent(String.self, forKey: .target)
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        settings = try c.decodeIfPresent([String: String].self, forKey: .settings)
+        color = try c.decodeIfPresent(String.self, forKey: .color)
+        icon = try c.decodeIfPresent(KeyIcon.self, forKey: .icon)
+        symbol = try c.decodeIfPresent(String.self, forKey: .symbol)
+        image = try c.decodeIfPresent(String.self, forKey: .image)
+        look = try c.decodeIfPresent(Look.self, forKey: .look)
+        showLetter = try c.decodeIfPresent(Bool.self, forKey: .showLetter)
+        showTitle = try c.decodeIfPresent(Bool.self, forKey: .showTitle)
+        if let known = Kind(rawValue: kind) {
+            action = known
+        } else if let moved = Self.moved(kind, target: target) {
+            (target, settings) = (moved.target, moved.settings)
+        } else {
+            throw DecodingError.dataCorruptedError(forKey: .action, in: c, debugDescription: "Unknown action \"\(kind)\"")
+        }
+    }
 }
 
 /// A folder with manifest.json and plugin.wasm, a WebAssembly module that KeyCrate runs while the deck is open.
@@ -229,12 +283,17 @@ struct Extension: Decodable, Equatable {
         var id: String
         var name: String
         var symbol: String?
+        var color: String?          // "#RRGGBB": its keys' color until the user picks one
+        var repeats: Bool?          // holding Shift and the key presses it again and again, like volume
         var settings: [Setting]?
     }
     struct Setting: Decodable, Equatable {
         var key: String
         var title: String
-        var type: String?  // none: a text field · "volume": a menu of the mounted volumes, the value a path (none = the startup disk)
+        // none: a text field · "app": an app, file or folder, a path · "input": a keyboard layout's input source id
+        // (none = the next one) · "volume": a mounted volume, a path (none = the startup disk)
+        var type: String?
+        var placeholder: String?    // a text field's hint
     }
     var id: String
     var name: String
@@ -262,13 +321,16 @@ struct ExtensionMessage: Decodable {
     var title: String?
     var symbol: String?
     var level: Double?
+    var icon: String?           // the icon of this app, file or folder fills the key
     var open: String?           // ask KeyCrate to open an app, file or URL
 }
 
+/// What an extension showed on a key. A title of "" means none; a missing one, the action's name.
 struct Live: Equatable {
     var title: String?
     var symbol: String?
     var level: Double?
+    var icon: String?
 }
 
 struct Config: Codable, Equatable {
@@ -462,6 +524,7 @@ struct ConfigError: Error, CustomStringConvertible {
     var config = Config()
     var layouts: [String: Layout] = [:]        // by file name
     var extensions: [String: Extension] = [:]  // by manifest id
+    var faces: [String: Live] = [:]            // what extensions showed on their keys, by KeyAction.face; not saved
     var error: String?                         // config unreadable: shown, and saving stays off
 
     static let dir = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/keycrate")
@@ -596,16 +659,6 @@ struct ConfigError: Error, CustomStringConvertible {
     }
 }
 
-struct SystemState: Equatable {
-    var volume: Float = 0
-    var muted = false
-    var inputName = ""
-
-    static func read() -> SystemState {
-        SystemState(volume: Volume.level, muted: Volume.muted, inputName: Input.currentName)
-    }
-}
-
 /// What the deck panel shows right now.
 @Observable final class Deck {
     var keyboard = ""                    // id of the layout on screen
@@ -618,9 +671,7 @@ struct SystemState: Equatable {
     var appearance = Appearance.system
     var silent = false
     var pressed: Int?                    // silent mode: the key the shelf shows
-    var system = SystemState()
     var extensions: [String: Extension] = [:]
-    var live: [String: Live] = [:]       // what extensions reported, by key legend
     var hotkey = ""
     var message: String?
     var level: Level?                    // the level on screen; nil = the main one

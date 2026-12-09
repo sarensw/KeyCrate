@@ -28,15 +28,18 @@ If it isn't there, find the app with `mdfind "kMDItemCFBundleIdentifier == 'app.
 
 | Action | Target | Example |
 |---|---|---|
-| `open` | app, file or URL | `$KC set f open /System/Library/CoreServices/Finder.app` |
+| `apps/open` | `--app`: an app, file or folder | `$KC set f apps/open --app /System/Library/CoreServices/Finder.app` |
+| `links/open` | `--url`: a web page or an app's link | `$KC set h links/open --url https://github.com` |
+| `audio/up`, `audio/down`, `audio/mute` | none | `$KC set u audio/up` |
+| `keyboard-layout/switch` | `--layout`: an input source id, or nothing for the next one | `$KC set s keyboard-layout/switch` |
 | `goToFolder` | none; Finder's Go to Folder, to type a path | `$KC set g goToFolder` |
-| `volumeUp`, `volumeDown`, `mute` | none | `$KC set u volumeUp` |
-| `input` | an input source id, or nothing for the next one | `$KC set s input` |
 | `shell` | a zsh command | `$KC set k shell 'shortcuts run "Focus"'` |
 | `text` | text or an emoji to type | `$KC set q text 🎉 --level level-2` |
 | `level`, `back` | a level id, or none | `$KC set d level level-2` |
 | `nextLevel`, `previousLevel` | none; on Main they work on every level | `$KC set n nextLevel` |
 | `<extension>/<action>` | its settings as options | `$KC set h app.keycrate.hue/toggle --room "Living room"` |
+
+Apps, links, audio and the keyboard layout are extensions bundled with KeyCrate. The short forms `open <path or URL>`, `volumeUp`, `volumeDown`, `mute` and `input [<id>]` work too.
 
 Options:
 - `--title <text>`

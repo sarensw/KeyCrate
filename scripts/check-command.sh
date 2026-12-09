@@ -13,7 +13,7 @@ trap 'kill $APP; wait $APP 2>/dev/null || true; rm -rf "$H"' EXIT
 kc() { CFFIXED_USER_HOME=$H "$B" "$@"; }       # the command for the test home only, never your own KeyCrate
 until kc keys >/dev/null 2>&1; do :; done     # until it listens
 fail() { echo "FAIL: $1"; exit 1; }
-[ "$(kc set g open /System/Applications/Calculator.app)" = "G: open /System/Applications/Calculator.app" ] || fail "set"
+[ "$(kc set g open /System/Applications/Calculator.app)" = "G: app.keycrate.apps/open (Open app or file, Apps) --app /System/Applications/Calculator.app" ] || fail "set"
 [ "$(kc set o system-stats/cpu --title CPU)" = "O: app.keycrate.system-stats/cpu (CPU usage, System Stats), titled CPU" ] || fail "extension"
 [ "$(kc set q text "🎉" --level level-2)" = "Q: text 🎉" ] || fail "level"
 [ "$(kc set h goToFolder)" = "H: goToFolder" ] || fail "go to folder"

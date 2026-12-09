@@ -5,12 +5,13 @@ import SwiftUI
 /// In silent mode the panel only takes your key press; the shelf shows in a window of its own.
 struct PanelView: View {
     let deck: Deck
+    let store: Store
     let openSettings: () -> Void
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if deck.showsShelf {
-            ShelfView(deck: deck).opacity(0) // sizes the panel; the shelf window shows it
+            ShelfView(deck: deck, store: store).opacity(0) // sizes the panel; the shelf window shows it
         } else {
             keyboard
         }
@@ -20,8 +21,8 @@ struct PanelView: View {
         let m = DeckMetrics(unit: deck.unit)
         let dark = deck.appearance == .dark || (deck.appearance == .system && scheme == .dark)
         return DeckView(layout: deck.layout, actions: deck.actions, unit: deck.unit, look: deck.look, appearance: deck.appearance,
-                        hideUnassigned: deck.hideUnassigned, hidden: deck.hidden, system: deck.system,
-                        extensions: deck.extensions, live: deck.live, levels: deck.levels)
+                        hideUnassigned: deck.hideUnassigned, hidden: deck.hidden,
+                        extensions: deck.extensions, live: store.faces, levels: deck.levels)
             .overlay(alignment: .top) {
                 if let level = deck.level { // which level is open
                     Text([level.symbol, level.name].compactMap { $0 }.joined(separator: " "))
@@ -69,11 +70,12 @@ struct PanelView: View {
 /// the panel behind it can hand your typing back to your app while the key stays on screen.
 struct ShelfView: View {
     let deck: Deck
+    let store: Store
 
     var body: some View {
         if deck.showsShelf {
             DeckView(layout: shelf, actions: deck.actions, unit: deck.unit * 1.5, look: deck.look, appearance: deck.appearance,
-                     system: deck.system, extensions: deck.extensions, live: deck.live, solo: true, levels: deck.levels)
+                     extensions: deck.extensions, live: store.faces, levels: deck.levels)
         }
     }
 
@@ -140,10 +142,8 @@ struct DeckView: View {
     var appearance = Appearance.system
     var hideUnassigned = false
     var hidden: Set<String> = []
-    var system = SystemState()
     var extensions: [String: Extension] = [:]
-    var live: [String: Live] = [:]
-    var solo = false               // one key on its own (silent mode's shelf)
+    var live: [String: Live] = [:]  // what extensions showed, by KeyAction.face
     var dimmed: Set<String> = []   // Settings: hidden keys, faded instead of gone, so you can bring them back
     var levels: [Level] = []
     var selected: Int? = nil                       // Settings: the selected key, by its index in `layout.placed`
@@ -189,11 +189,10 @@ struct DeckView: View {
                 }
                 let size = resize?.index == shown[i] ? m.frame(CGRect(origin: .zero, size: newSize(shown[i], m))).size : frame.size
                 let cap = { (key: Key, action: KeyAction?, selected: Bool) in
-                    KeyCap(key: key, action: action, size: size, unit: unit, gap: m.gap, look: action?.look ?? look, dark: dark, system: system,
+                    KeyCap(key: key, action: action, size: size, unit: unit, look: action?.look ?? look, dark: dark,
                            extensionAction: (action?.extensionRef).flatMap { extensions[$0.id]?.action($0.action) },
-                           // Live values belong to extension keys: on another level, the same letter does something else.
-                           live: action?.action == .ext ? key.label.flatMap { live[$0.lowercased()] } : nil,
-                           selected: selected, solo: solo, outline: outline,
+                           live: action?.face.flatMap { live[$0] },
+                           selected: selected, outline: outline,
                            level: action.flatMap { action in levels.first { $0.id == action.target && action.action == .level } })
                 }
                 let action = key.code.flatMap { actions[$0] }
@@ -326,33 +325,26 @@ struct KeyCap: View {
     let action: KeyAction?
     let size: CGSize
     let unit: CGFloat
-    let gap: CGFloat
     var look = Look.tile
     var dark = true
-    var system = SystemState()
     var extensionAction: Extension.Action? = nil
     var live: Live? = nil
     var selected = false
-    var solo = false               // a volume key on its own holds the whole slider
     var outline: Path? = nil       // an L-shaped key's face (the ISO Enter), reaching past its frame
     var level: Level? = nil        // what a level key opens: its symbol and name
 
-    private var radius: CGFloat { unit * 0.13 }
     private var small: Bool { size.height < unit * 0.7 } // the MacBook's ↑ and ↓: the letter only
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: unit * 0.16, style: .continuous)
         let faceShape = outline.map { AnyShape(PathShape(path: $0)) } ?? AnyShape(shape)
         let picture = small ? Picture.none : picture
-        let style = KeyStyle(action: action, look: look, dark: dark, plain: picture.fillsKey)
+        let style = KeyStyle(action: action, color: extensionAction?.color, look: look, dark: dark, plain: picture.fillsKey)
         ZStack(alignment: .topLeading) {
             if style.highlight {
                 Rectangle().fill(Color.white.opacity(0.16)).frame(height: 1).frame(maxHeight: .infinity, alignment: .top)
             }
-            if let action, action.action == .volumeUp || action.action == .volumeDown {
-                slider(upper: action.action == .volumeUp, style: style)
-            }
-            if let level = live?.level { // an extension's meter, e.g. CPU load
+            if let level = live?.level { // an extension's meter: CPU load, the volume
                 Rectangle()
                     .fill(style.meter)
                     .frame(height: size.height * min(1, max(0, level)))
@@ -407,8 +399,7 @@ struct KeyCap: View {
            let image = NSImage(contentsOfFile: (path as NSString).expandingTildeInPath) {
             return .image(image)
         }
-        if action.icon != .symbol, action.action == .open, let target = action.target,
-           let url = Actions.url(for: target), url.isFileURL {
+        if action.icon != .symbol, let file = live?.icon, let url = Actions.url(for: file), url.isFileURL {
             // Resolved first: /Applications/Safari.app is a link now, and a link's icon carries an alias arrow.
             return .app(NSWorkspace.shared.icon(forFile: url.resolvingSymlinksInPath().path))
         }
@@ -494,52 +485,16 @@ struct KeyCap: View {
         }
     }
 
+    /// Your own title first, then what the extension showed, then its action's name. "" is no title.
     private var title: String? {
         guard let action else { return nil }
-        if action.action == .ext { return live?.title ?? action.title ?? extensionAction?.name }
-        return action.title ?? defaultTitle(action)
-    }
-
-    /// The volume-down key is the bottom half of one slider, volume-up the top half,
-    /// as if the two keys were stacked. Returns the level's height above this key's bottom edge;
-    /// the fill crosses the seam at 50%. A key on its own (`solo`) is a plain meter.
-    static func sliderLevel(_ volume: Float, upper: Bool, solo: Bool = false, height: CGFloat, gap: CGFloat, radius: CGFloat) -> CGFloat {
-        if solo { return CGFloat(volume) * height }
-        let level = radius + CGFloat(volume) * (2 * height + gap - 2 * radius)
-        return upper ? level - height - gap : level
-    }
-
-    /// The fill rises through volume down, then on into volume up: one slider over two keys.
-    private func slider(upper: Bool, style: KeyStyle) -> some View {
-        let level = Self.sliderLevel(system.volume, upper: upper, solo: solo, height: size.height, gap: gap, radius: radius)
-        return Rectangle()
-            .fill(system.muted ? Color.gray.opacity(0.25) : style.meter)
-            .frame(height: min(size.height, max(0, level)))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-    }
-
-    /// A symbol for an app, file or link, for keys that show a symbol instead of the app's own icon.
-    static func symbol(opening target: String?) -> String {
-        guard let url = target.flatMap(Actions.url(for:)) else { return "link" }
-        guard url.isFileURL else { return "link" }
-        let known = ["Calendar": "calendar", "Safari": "safari", "Notes": "note.text", "Terminal": "terminal",
-                     "Finder": "folder", "Mail": "envelope", "Music": "music.note", "Messages": "message",
-                     "App Store": "bag", "Photos": "photo", "System Settings": "gearshape", "Reminders": "checklist",
-                     "Maps": "map", "Xcode": "hammer", "Preview": "eye", "Calculator": "plusminus", "Weather": "cloud.sun"]
-        let name = url.deletingPathExtension().lastPathComponent
-        if let symbol = known[name] { return symbol }
-        if url.pathExtension == "app" { return "app" }
-        return url.hasDirectoryPath ? "folder" : "doc"
+        let title = action.title ?? (action.action == .ext ? live?.title ?? extensionAction?.name : defaultTitle(action))
+        return title?.isEmpty == true ? nil : title
     }
 
     private func symbol(_ action: KeyAction) -> String {
         switch action.action {
-        case .open: Self.symbol(opening: action.target)
         case .goToFolder: "arrow.forward.folder"
-        case .volumeUp: "speaker.wave.3.fill"
-        case .volumeDown: "speaker.wave.1.fill"
-        case .mute: system.muted ? "speaker.slash.fill" : "speaker.fill"
-        case .input: "globe"
         case .shell: "terminal"
         case .ext: live?.symbol ?? extensionAction?.symbol ?? "puzzlepiece.extension"
         case .level: "square.stack.3d.up"
@@ -552,11 +507,7 @@ struct KeyCap: View {
 
     private func defaultTitle(_ action: KeyAction) -> String? {
         switch action.action {
-        case .open: action.target.flatMap { Actions.url(for: $0) }.map { $0.isFileURL ? $0.deletingPathExtension().lastPathComponent : ($0.host() ?? $0.absoluteString) }
         case .goToFolder: "Go to…" // the whole name doesn't fit on a key
-        case .volumeUp, .volumeDown: action.action == .volumeUp || solo ? "\(Int((system.volume * 100).rounded()))%" : nil
-        case .mute: system.muted ? "Muted" : nil
-        case .input: system.inputName
         case .shell, .ext: nil
         case .level: level?.name
         case .back: "Back"
@@ -578,17 +529,18 @@ struct KeyStyle {
     var highlight = false
     var shadow = 0.0
 
-    /// `plain`: the key shows an app icon or a picture, on a neutral face.
-    init(action: KeyAction?, look: Look, dark: Bool, plain: Bool) {
-        let hex = action.map { $0.color ?? Self.defaultColor($0) }
+    /// `color`: the extension action's own, for when the key has none. `plain`: the key shows an app icon or a picture,
+    /// on a neutral face.
+    init(action: KeyAction?, color own: String? = nil, look: Look, dark: Bool, plain: Bool) {
+        let hex = action.map { $0.color ?? own ?? Self.defaultColor($0) }
         let color = hex.flatMap(Color.init(hex:)) ?? .gray
         let lightColor = hex.map(Self.isLight) ?? false
         switch look {
         case .tile:
-            if let action, !plain {
+            if action != nil, !plain {
                 fill = color
                 letter = lightColor ? Color.black.opacity(0.6) : Color.white.opacity(0.78)
-                glyph = action.color == nil && action.action == .open ? .white : (lightColor ? Color.black.opacity(0.85) : .white)
+                glyph = lightColor ? Color.black.opacity(0.85) : .white
                 title = lightColor ? Color.black.opacity(0.85) : .white
                 border = !dark && lightColor ? Color.black.opacity(0.12) : nil
             } else if action != nil {
@@ -631,10 +583,6 @@ struct KeyStyle {
     /// Every action kind has a color, until you pick your own.
     static func defaultColor(_ action: KeyAction) -> String {
         switch action.action {
-        case .open: action.target.flatMap(Actions.url(for:))?.isFileURL == false ? "#005BB5" : "#2C2C2E"
-        case .volumeUp, .volumeDown: "#1E7F3B"
-        case .mute: "#B44D00"
-        case .input: "#3A3A3C"
         case .shell: "#2C2C2E"
         case .ext: "#7B3FC4"
         case .level, .text: "#3A3A3C"

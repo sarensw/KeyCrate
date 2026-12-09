@@ -39,9 +39,42 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
 }
 
 @Test func partialConfigFallsBackToDefaults() throws {
-    let config = try JSONDecoder().decode(Config.self, from: Data(#"{"keys": {"S": {"action": "mute"}}}"#.utf8))
+    let config = try JSONDecoder().decode(Config.self, from: Data(#"{"keys": {"S": {"action": "text", "target": "🙂"}}}"#.utf8))
     #expect(config.hotkey == "cmd+space")
-    #expect(config.keys["s"]?.action == .mute)
+    #expect(config.keys["s"]?.action == .text)
+}
+
+@Test func keysFromBeforeExtensionsAreTheBundledExtensionsActions() throws {
+    let json = #"{"keys": {"b": {"action": "open", "target": "/Applications/Safari.app", "title": "Web"}, "g": {"action": "open", "target": "https://github.com"}, "u": {"action": "volumeUp"}, "m": {"action": "mute"}, "s": {"action": "input", "target": "com.apple.keylayout.German"}, "x": {"action": "input"}}}"#
+    let config = try JSONDecoder().decode(Config.self, from: Data(json.utf8))
+    #expect(config.keys["b"] == KeyAction(action: .ext, target: "app.keycrate.apps/open", title: "Web", settings: ["app": "/Applications/Safari.app"]))
+    #expect(config.keys["g"] == KeyAction(action: .ext, target: "app.keycrate.links/open", settings: ["url": "https://github.com"]))
+    #expect(config.keys["u"]?.target == "app.keycrate.audio/up" && config.keys["m"]?.target == "app.keycrate.audio/mute")
+    #expect(config.keys["s"]?.settings == ["layout": "com.apple.keylayout.German"] && config.keys["x"]?.settings == nil)
+    // Saved, they're written as what they are now.
+    let saved = try JSONEncoder().encode(config.keys)
+    #expect(try JSONDecoder().decode([String: KeyAction].self, from: saved) == config.keys)
+    #expect(!String(decoding: saved, as: UTF8.self).contains("volumeUp"))
+    // Each one is an action of a bundled extension, with the setting it fills.
+    let bundled = try bundledExtensions()
+    for kind in ["open", "volumeUp", "volumeDown", "mute", "input"] {
+        let action = try #require(KeyAction.moved(kind, target: kind == "open" ? "/Applications/Safari.app" : "x"))
+        let ref = try #require(action.extensionRef)
+        let settings = Set(bundled.first { $0.id == ref.id }?.action(ref.action)?.settings?.map(\.key) ?? [])
+        #expect(bundled.first { $0.id == ref.id }?.action(ref.action) != nil && Set(action.settings?.keys ?? [:].keys).isSubset(of: settings), "\(kind)")
+    }
+}
+
+@Test func keysWithTheSameActionAndSettingsAreOneKeyToTheirExtension() {
+    let safari = KeyAction(action: .ext, target: "app.keycrate.apps/open", settings: ["app": "/Applications/Safari.app"])
+    var looks = safari
+    (looks.title, looks.color, looks.icon) = ("Web", "#C8352E", .symbol)
+    #expect(safari.face == looks.face, "how a key looks doesn't change what its extension shows on it")
+    #expect(safari.face != KeyAction(action: .ext, target: "app.keycrate.apps/open", settings: ["app": "/Applications/Mail.app"]).face)
+    #expect(safari.face?.hasPrefix("app.keycrate.apps/open#") == true && safari.face?.contains("Safari") == false, "settings stay out of the id")
+    #expect(KeyAction(action: .ext, target: "a.b/c", settings: ["x": "1", "y": "2"]).face == KeyAction(action: .ext, target: "a.b/c", settings: ["y": "2", "x": "1"]).face)
+    #expect(KeyAction(action: .ext, target: "app.keycrate.audio/up").face == "app.keycrate.audio/up")
+    #expect(KeyAction(action: .shell, target: "ls").face == nil)
 }
 
 @Test func volumeSnapsToSixteenSteps() {
@@ -51,18 +84,6 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(Volume.stepped(0, -1) == 0)
 }
 
-@Test func volumeKeysFormOneSlider() {
-    let h: CGFloat = 54, gap: CGFloat = 6, r: CGFloat = 7
-    let level = { (v: Float, upper: Bool) in KeyCap.sliderLevel(v, upper: upper, height: h, gap: gap, radius: r) }
-    #expect(level(0, false) == r)                // bubble resting on the bottom of the down key
-    #expect(level(1, true) == h - r)             // and on the top of the up key at 100%
-    #expect(level(0.5, false) == h + gap / 2)    // at 50% it straddles the seam:
-    #expect(level(0.5, true) == -gap / 2)        // half on each key
-    // Silent mode's shelf shows one volume key: a plain meter.
-    #expect(KeyCap.sliderLevel(0, upper: true, solo: true, height: h, gap: gap, radius: r) == 0)
-    #expect(KeyCap.sliderLevel(0.5, upper: true, solo: true, height: h, gap: gap, radius: r) == h / 2)
-}
-
 @Test func inputCyclesThroughEnabledSources() {
     let ids = ["com.apple.keylayout.German", "com.apple.keylayout.US"]
     #expect(Input.next(after: ids[0], in: ids) == ids[1])
@@ -70,19 +91,28 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(Input.next(after: "unknown", in: ids) == ids[0])
 }
 
-@Test func bundledExtensionManifestDecodes() throws {
-    let url = resources.appending(path: "../Extensions/system-stats/manifest.json").standardized
-    let ext = try Store.decode(Extension.self, from: url)
-    #expect(ext.id == "app.keycrate.system-stats")
-    #expect(ext.action("cpu")?.symbol == "cpu")
-    #expect(ext.action("storage")?.settings?.first?.type == "volume", "Settings shows a menu of volumes")
+private func bundledExtensions() throws -> [Extension] {
+    let folder = resources.appending(path: "../Extensions").standardized
+    return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        .map { $0.appending(path: "manifest.json") }
+        .filter { FileManager.default.fileExists(atPath: $0.path) }
+        .map { try Store.decode(Extension.self, from: $0) }
+}
+
+@Test func bundledExtensionsPassTheChecksTheMarketplaceHasToo() throws {
+    let bundled = try bundledExtensions()
+    #expect(Set(bundled.map(\.id)).isSuperset(of: ["app.keycrate.apps", "app.keycrate.links", "app.keycrate.audio", "app.keycrate.keyboard-layout", "app.keycrate.system-stats"]))
+    for ext in bundled { #expect(Check.manifestProblems(ext).isEmpty, "\(ext.id)") }
+    let stats = try #require(bundled.first { $0.id == "app.keycrate.system-stats" })
+    #expect(stats.action("storage")?.settings?.first?.type == "volume", "Settings shows a menu of volumes")
+    #expect(bundled.first { $0.id == "app.keycrate.audio" }?.action("up")?.repeats == true, "held, volume goes on")
 }
 
 @Test func extensionActionsPointAtExtensionAndAction() throws {
     let config = try JSONDecoder().decode(Config.self, from: Data(#"{"keys": {"o": {"action": "extension", "target": "app.keycrate.system-stats/cpu"}}}"#.utf8))
     let ref = try #require(config.keys["o"]?.extensionRef)
     #expect(ref.id == "app.keycrate.system-stats" && ref.action == "cpu")
-    #expect(KeyAction(action: .open, target: "a/b").extensionRef == nil)
+    #expect(KeyAction(action: .shell, target: "a/b").extensionRef == nil)
 }
 
 @Test func extensionMessagesKeepOmittedFields() throws {
@@ -104,7 +134,9 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
 }
 
 /// A WebAssembly extension that writes back what it reads, or, with `spin`, never reads at all.
-@MainActor private func runEcho(spin: Bool = false) async throws -> (messages: [ExtensionMessage], trace: [String]) {
+/// An extension that writes back what it reads: it "sends" whatever line `events` gives it.
+@MainActor private func runEcho(spin: Bool = false, events: [[String: Any]] = [["event": "appear", "key": "a", "action": "echo", "settings": [:]]])
+    async throws -> (messages: [ExtensionMessage], trace: [String]) {
     let echo = """
         (module
           (import "wasi_snapshot_preview1" "fd_read" (func $read (param i32 i32 i32 i32) (result i32)))
@@ -128,10 +160,13 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     let ext = Extension(id: "com.example.echo", name: "Echo", version: "1", actions: [], folder: folder)
     let host = ExtensionHost()
     var messages: [ExtensionMessage] = [], trace: [String] = []
-    host.onMessage = { messages.append($0) }
+    host.onMessage = { messages.append($1) }
     host.trace = { trace.append($0) }
-    host.send(ext, ["event": "appear", "key": "a", "action": "echo", "settings": [:]])
-    for _ in 0..<50 where messages.isEmpty && !spin { try await Task.sleep(for: .milliseconds(20)) }
+    for event in events { // one at a time: each comes back before the next goes in
+        let back = trace.count { $0.hasPrefix("<- ") }
+        host.send(ext, event)
+        for _ in 0..<50 where !spin && trace.count(where: { $0.hasPrefix("<- ") }) == back { try await Task.sleep(for: .milliseconds(20)) }
+    }
     host.stopAll()
     for _ in 0..<250 where !trace.contains("-- exited") { try await Task.sleep(for: .milliseconds(20)) }
     return (messages, trace)
@@ -141,6 +176,18 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     let (messages, trace) = try await runEcho()
     #expect(messages.first?.key == "a", "the line it wrote came back as a key update")
     #expect(trace.contains("-> EOF") && trace.last == "-- exited", "\(trace)")
+}
+
+@MainActor @Test func extensionsChangeThingsOnlyAfterAPress() async throws {
+    // Without a press, KeyCrate drops an "open" and refuses to change the volume; after one, the "open" goes through.
+    let (messages, trace) = try await runEcho(events: [
+        ["key": "a", "open": "https://example.com/1"],
+        ["id": "1", "request": "audio", "muted": "toggle"],
+        ["event": "press", "key": "a", "action": "echo", "settings": [:]],
+        ["key": "a", "open": "https://example.com/2"],
+    ])
+    #expect(messages.compactMap(\.open) == ["https://example.com/2"], "\(trace)")
+    #expect(trace.contains { $0.contains("audio changed without a press") } && trace.contains { $0.contains("Only a press") }, "\(trace)")
 }
 
 @MainActor @Test func anExtensionThatNeverEndsIsStopped() async throws {
@@ -204,8 +251,7 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
 }
 
 @Test func keysLookFromTheirActionKindUntilYouPickAColor() throws {
-    let mute = KeyAction(action: .mute)
-    #expect(KeyStyle.defaultColor(mute) == "#B44D00")
+    #expect(KeyStyle.defaultColor(KeyAction(action: .shell)) == "#2C2C2E")
     #expect(KeyStyle.isLight("#F5C400") && KeyStyle.isLight("#F2F2F7") && !KeyStyle.isLight("#1E7F3B"))
     let config = try JSONDecoder().decode(Config.self, from: Data(##"{"look": "glass", "decks": {"dygma-raise": {"look": "keycap", "hidden": ["Q"]}}, "keys": {"c": {"action": "open", "target": "/System/Applications/Calendar.app", "color": "#F2F2F7", "icon": "symbol"}}}"##.utf8))
     #expect(config.look == .glass && config.deck("dygma-raise").look == .keycap && config.deck("dygma-raise").hidden == ["Q"])
@@ -303,7 +349,7 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     // A level's own keys, and the main level's where it says so.
     #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_C] == nil, "C opens Calendar on main, nothing on the second level")
     config.levels[0].fallThrough = true
-    #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_C]?.action == .open)
+    #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_C]?.target == "app.keycrate.apps/open")
     // Next and Previous go through Main and every level, and round again.
     config.levels[0].fallThrough = nil
     config.levels.append(Level(id: "level-3", name: "Three"))

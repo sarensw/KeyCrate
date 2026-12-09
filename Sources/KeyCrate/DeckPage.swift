@@ -14,7 +14,6 @@ struct DeckPage: View {
     @State private var group: Set<Int> = []  // more keys, ⌘- or ⇧-clicked: their look changes together
     @State private var snap = 0.25
     @State private var levelID: String?      // the level being edited; nil = the main one
-    @State private var system = SystemState()
 
     enum Tab: String, CaseIterable {
         case keys, layout, general
@@ -53,7 +52,6 @@ struct DeckPage: View {
                 }
             }
             .onAppear {
-                system = .read()
                 // dev: `--level level-2` opens the deck page on that level
                 if let i = CommandLine.arguments.firstIndex(of: "--level") { levelID = CommandLine.arguments.dropFirst(i + 1).first }
                 // dev: `--select c` opens the deck page with C selected, `--select q,w,e` with a set of keys
@@ -151,7 +149,7 @@ struct DeckPage: View {
         return VStack(spacing: 6) {
             DeckView(layout: layout, actions: store.config.actions(in: layout, level: editing ? nil : levelID), unit: unit,
                      look: settings.look ?? store.config.look, appearance: settings.appearance ?? store.config.appearance,
-                     system: system, extensions: store.extensions,
+                     extensions: store.extensions, live: store.faces,
                      dimmed: Set(settings.hidden.map { $0.lowercased() }), levels: store.config.levels,
                      selected: selected, also: editing ? [] : group, onTap: editing ? { selected = $0; group = [] } : tap,
                      snap: snap, onMove: own ? { move($0, to: $1) } : nil,
@@ -173,7 +171,7 @@ struct DeckPage: View {
         } else if let i = selected, layout.placed.indices.contains(i) {
             let key = layout.placed[i].key
             if key.isAssignable, let label = key.label?.lowercased() {
-                KeyEditor(label: label, action: keyBinding(label),
+                KeyEditor(label: label, action: keyBinding(label), face: keyBinding(label).wrappedValue?.face.flatMap { store.faces[$0] },
                           extensions: store.extensions.values.sorted { $0.name < $1.name }, levels: store.config.levels,
                           deckLook: store.config.deck(id).look ?? store.config.look, wide: wide)
             } else {
@@ -239,18 +237,17 @@ struct DeckPage: View {
         }
     }
 
+    /// Extensions' actions first: opening apps and volume are theirs too.
     private var paletteItems: [(id: String, title: String, symbol: String)] {
-        let symbols: [KeyAction.Kind: String] = [.open: "arrow.up.forward.app", .volumeUp: "speaker.wave.3.fill", .volumeDown: "speaker.wave.1.fill",
-                                                 .mute: "speaker.slash.fill", .input: "globe", .shell: "terminal", .text: "face.smiling",
-                                                 .goToFolder: "arrow.forward.folder"]
-        let kinds: [KeyAction.Kind] = [.open, .goToFolder, .volumeUp, .volumeDown, .mute, .input, .shell, .text]
-        return kinds.map { ($0.rawValue, $0.title, symbols[$0] ?? "square") }
+        let symbols: [KeyAction.Kind: String] = [.shell: "terminal", .text: "face.smiling", .goToFolder: "arrow.forward.folder"]
+        let kinds: [KeyAction.Kind] = [.text, .goToFolder, .shell]
+        return store.extensions.values.sorted { $0.name < $1.name }.flatMap { ext in
+                ext.actions.map { ("extension:\(ext.id)/\($0.id)", $0.name, $0.symbol ?? "puzzlepiece.extension") }
+            }
+            + kinds.map { ($0.rawValue, $0.title, symbols[$0] ?? "square") }
             + store.config.levels.map { ("level:\($0.id)", "Open \($0.name)", "square.stack.3d.up") }
             + (levelID == nil ? [] : [("back", "Back", "arrow.left")])
             + (store.config.levels.isEmpty ? [] : [("nextLevel", "Next level", "chevron.forward.2"), ("previousLevel", "Previous level", "chevron.backward.2")])
-            + store.extensions.values.sorted { $0.name < $1.name }.flatMap { ext in
-                ext.actions.map { ("extension:\(ext.id)/\($0.id)", $0.name, $0.symbol ?? "puzzlepiece.extension") }
-            }
     }
 
     /// On a key: that key gets the action, keeping its color and look. Between keys of your own deck: a new key there.
@@ -545,6 +542,7 @@ private struct SpotPicker: View {
 private struct KeyEditor: View {
     let label: String
     @Binding var action: KeyAction?
+    var face: Live?               // what its extension shows on it
     let extensions: [Extension]
     var levels: [Level] = []
     let deckLook: Look
@@ -557,39 +555,42 @@ private struct KeyEditor: View {
                 Section("Key \(label.uppercased())") {
                     Picker("Action", selection: choice) {
                         Text("None").tag(String?.none)
-                        ForEach(KeyAction.Kind.allCases.filter { $0 != .ext }, id: \.self) { Text($0.title).tag(String?.some($0.rawValue)) }
                         ForEach(extensions, id: \.id) { ext in
                             Section(ext.name) {
                                 ForEach(ext.actions, id: \.id) { Text($0.name).tag(String?.some("extension:\(ext.id)/\($0.id)")) }
                             }
                         }
+                        Section("KeyCrate") {
+                            ForEach(KeyAction.Kind.allCases.filter { $0 != .ext }, id: \.self) { Text($0.title).tag(String?.some($0.rawValue)) }
+                        }
                     }
                     switch action?.action {
-                    case .open:
-                        LabeledContent("Open") {
-                            HStack {
-                                TextField("Target", text: text(\.target), prompt: Text("App, file or URL")).labelsHidden()
-                                Button("Choose…", action: choose)
-                            }
-                        }
                     case .goToFolder:
                         Text("KeyCrate brings Finder to the front and opens its Go to Folder. macOS asks once for Accessibility access.")
                             .font(.caption).foregroundStyle(.secondary)
-                    case .input:
-                        Picker("Layout", selection: text(\.target)) {
-                            Text("Next layout").tag("")
-                            ForEach(Input.enabled(), id: \.id) { Text($0.name).tag($0.id) }
-                        }
                     case .shell:
                         TextField("Command", text: text(\.target), prompt: Text("shortcuts run \"My Shortcut\""))
                     case .ext:
                         ForEach(extensionSettings, id: \.key) { field in
-                            if field.type == "volume" {
+                            switch field.type {
+                            case "volume":
                                 Picker(field.title, selection: setting(field.key)) {
                                     ForEach(volumes(keeping: action?.settings?[field.key]), id: \.path) { Text($0.name).tag($0.path) }
                                 }
-                            } else {
-                                TextField(field.title, text: setting(field.key))
+                            case "app":
+                                LabeledContent(field.title) {
+                                    HStack {
+                                        TextField(field.title, text: setting(field.key), prompt: Text(field.placeholder ?? "App, file or folder")).labelsHidden()
+                                        Button("Choose…") { choose(field.key) }
+                                    }
+                                }
+                            case "input":
+                                Picker(field.title, selection: setting(field.key)) {
+                                    Text("Next layout").tag("")
+                                    ForEach(Input.enabled(), id: \.id) { Text($0.name).tag($0.id) }
+                                }
+                            default:
+                                TextField(field.title, text: setting(field.key), prompt: field.placeholder.map { Text($0) })
                             }
                         }
                     case .level:
@@ -654,12 +655,10 @@ private struct KeyEditor: View {
         }
     }
 
-    private var opensApp: Bool {
-        guard action?.action == .open, let target = action?.target, let url = Actions.url(for: target) else { return false }
-        return url.isFileURL
-    }
+    /// Its extension shows an app's or a file's icon on it, like Apps does.
+    private var opensApp: Bool { face?.icon != nil }
 
-    /// What the key shows; open-app keys default to the app's own icon.
+    /// What the key shows; keys with an app's icon default to it.
     private var icon: Binding<KeyIcon> {
         Binding {
             action?.icon ?? (opensApp ? .app : .symbol)
@@ -716,11 +715,12 @@ private struct KeyEditor: View {
         Binding { action?[keyPath: field] ?? value } set: { action?[keyPath: field] = $0 == value ? nil : $0 }
     }
 
-    private func choose() {
+    /// An "app" setting: an app, a file or a folder.
+    private func choose(_ key: String) {
         let panel = NSOpenPanel()
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.canChooseDirectories = true
-        if panel.runModal() == .OK, let url = panel.url { action?.target = url.path }
+        if panel.runModal() == .OK, let url = panel.url { setting(key).wrappedValue = url.path }
     }
 
     private func chooseImage() {
@@ -825,12 +825,7 @@ extension Spot {
 extension KeyAction.Kind {
     var title: String {
         switch self {
-        case .open: "Open app, file or URL"
         case .goToFolder: "Go to Folder in Finder"
-        case .volumeUp: "Volume up"
-        case .volumeDown: "Volume down"
-        case .mute: "Mute"
-        case .input: "Switch keyboard layout"
         case .shell: "Run shell command"
         case .ext: "Extension"
         case .level: "Open a level"

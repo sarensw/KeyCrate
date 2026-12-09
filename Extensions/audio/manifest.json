@@ -1,0 +1,12 @@
+{
+  "id": "app.keycrate.audio",
+  "name": "Audio",
+  "version": "1.0.0",
+  "author": "KeyCrate",
+  "description": "Volume up and down, as one slider over both keys, and mute. Hold Shift and the key to keep going.",
+  "actions": [
+    { "id": "up", "name": "Volume up", "symbol": "speaker.wave.3.fill", "color": "#1E7F3B", "repeats": true },
+    { "id": "down", "name": "Volume down", "symbol": "speaker.wave.1.fill", "color": "#1E7F3B", "repeats": true },
+    { "id": "mute", "name": "Mute", "symbol": "speaker.fill", "color": "#B44D00" }
+  ]
+}

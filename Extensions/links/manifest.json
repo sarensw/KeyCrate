@@ -1,0 +1,11 @@
+{
+  "id": "app.keycrate.links",
+  "name": "Links",
+  "version": "1.0.0",
+  "author": "KeyCrate",
+  "description": "Open a web page, or a link an app knows, like raycast:// or obsidian://.",
+  "actions": [
+    { "id": "open", "name": "Open link", "symbol": "link", "color": "#005BB5",
+      "settings": [ { "key": "url", "title": "Link", "placeholder": "https://…" } ] }
+  ]
+}

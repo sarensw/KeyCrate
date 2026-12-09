@@ -1,7 +1,8 @@
 # KeyCrate marketplace: plan
 
 **Built so far:**
-- Extensions are WebAssembly modules (WASI 0.1) that run inside KeyCrate, with WasmKit, only while the deck is open.
+- Extensions are WebAssembly modules (WASI 0.1) that run inside KeyCrate, with WasmKit, while the deck is open and for a moment when KeyCrate readies it. KeyCrate's own keys (apps, links, audio, keyboard layout, system stats) are bundled extensions of the same kind.
+- They open things and change the volume or keyboard layout only after a press of one of their keys.
 - The registry is its own repository, [keycrate-marketplace](https://github.com/sarensw/keycrate-marketplace). CI builds each extension from its source and publishes `index.json` plus one zip each on GitHub Pages.
 - In the app: Browse with search, install, update and remove. A download must match its SHA-256 from `index.json`, and an install asks first if the extension connects to anything.
 
