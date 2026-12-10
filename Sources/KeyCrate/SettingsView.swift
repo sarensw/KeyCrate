@@ -327,6 +327,7 @@ private struct GeneralPane: View {
     let preview: (String?) -> Void
     let hotkeyChanged: () -> Void
     @State private var skillAdded = FileManager.default.fileExists(atPath: FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/skills/keycrate/SKILL.md").path)
+    @State private var activated = 0 // counts KeyCrate coming back to the front, where Raycast's shortcut may have changed meanwhile
 
     var body: some View {
         Form {
@@ -402,6 +403,7 @@ private struct GeneralPane: View {
             }
         }
         .formStyle(.grouped)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in activated += 1 }
     }
 
     /// Copies the bundled skill to ~/.claude/skills/keycrate, where Claude Code finds it.
@@ -419,6 +421,7 @@ private struct GeneralPane: View {
     }
 
     private var conflict: String? {
+        _ = activated // checked again each time KeyCrate comes back
         guard let layout = store.layouts[store.config.keyboard], let parsed = store.config.parsedHotkey(in: layout) else { return nil }
         return HotkeyConflicts.app(using: parsed.code, modifiers: parsed.modifiers)
     }
@@ -430,17 +433,35 @@ struct HotkeyRecorder: View {
     let layout: Layout?
     let changed: () -> Void
     @State private var monitor: Any?
+    @State private var lost: String? // the app that came to the front while recording, which may have caught the keys
 
     var body: some View {
-        Button(monitor == nil ? Self.display(hotkey) : "Type a shortcut…") {
-            monitor == nil ? start() : stop()
+        VStack(alignment: .trailing, spacing: 3) {
+            Button(monitor == nil ? Self.display(hotkey) : "Type a shortcut…") {
+                monitor == nil ? start() : stop()
+            }
+            .frame(minWidth: 140)
+            if let lost {
+                Text("\(lost) came to the front, so KeyCrate didn't get those keys.")
+                    .font(.caption).foregroundStyle(.orange)
+                    .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .frame(minWidth: 140)
-        // Closing Settings mid-recording must not leave the hotkey off and every key press swallowed.
+        // While recording, KeyCrate's shortcuts are off; every way out of it must turn them back on.
         .onDisappear { if monitor != nil { stop() } }
+        // Settings is kept when it closes, so onDisappear doesn't run then.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in if monitor != nil { stop() } }
+        // Another app's shortcut caught the keys, like Raycast's, and brought it to the front: the keys never come.
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)) { note in
+            guard monitor != nil, let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+            lost = app.localizedName ?? "Another app"
+            stop()
+        }
     }
 
     private func start() {
+        lost = nil
         HotKey.unregister() // pressing the current one must not open the deck now
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if event.keyCode == 53 { stop(); return nil }
