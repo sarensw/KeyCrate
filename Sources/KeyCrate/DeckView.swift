@@ -149,7 +149,6 @@ struct DeckView: View {
     var selected: Int? = nil                       // Settings: the selected key, by its index in `layout.placed`
     var also: Set<Int> = []                        // Settings: more selected keys, edited together
     var onTap: ((Int) -> Void)? = nil
-    var snap = 0.25                                // Settings: dragged keys land on multiples of this; 0 = anywhere
     var onMove: ((Int, CGPoint) -> Void)? = nil    // Settings: a key was dragged to this x, y in key units
     var onResize: ((Int, CGSize) -> Void)? = nil   // Settings: the selected key's corner was dragged to this size
     var onDrop: ((Int?, CGPoint, String) -> Void)? = nil // Settings: a palette item dropped on a key (its index) or between keys (x, y in key units)
@@ -248,34 +247,31 @@ struct DeckView: View {
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { items, location in // for the whole deck: a drop area on each key got no drops (macOS 27)
             guard let item = items.first, let onDrop else { return false }
-            let step = snap > 0 ? snap : 0.01
             let edge = room ? m.pitch : 0
             // Between keys: where a new key goes, centered on the drop.
-            func unit(_ points: CGFloat, _ shift: CGFloat) -> Double { (((points - edge + shift - m.margin - m.pad) / m.pitch - 0.5) / step).rounded() * step }
+            func unit(_ points: CGFloat, _ shift: CGFloat) -> Double { Self.snapped((points - edge + shift - m.margin - m.pad) / m.pitch - 0.5) }
             onDrop(hit(CGPoint(x: location.x - edge, y: location.y - edge)).map { shown[$0] },
                    CGPoint(x: unit(location.x, shift.x), y: unit(location.y, shift.y)), item)
             return true
         }
     }
 
-    /// Where the dragged key lands, in key units, on the snap steps.
+    /// Dragged keys move and resize in quarter keys, the steps of the number fields in Settings.
+    /// `+ 0` turns the -0 of a key dragged to the top or left edge into 0, which the number fields would show as "-0".
+    static func snapped(_ units: Double) -> Double { (units * 4).rounded() / 4 + 0 }
+
+    /// Where the dragged key lands, in key units.
     private func target(_ index: Int, _ m: DeckMetrics) -> CGPoint {
         let key = layout.placed[index]
         let by = drag?.index == index ? drag!.by : .zero
-        func land(_ from: Double, _ points: CGFloat) -> Double {
-            let to = from + points / m.pitch
-            return snap > 0 ? (to / snap).rounded() * snap : (to * 100).rounded() / 100
-        }
-        return CGPoint(x: land(key.x, by.width), y: land(key.y, by.height))
+        return CGPoint(x: Self.snapped(key.x + by.width / m.pitch), y: Self.snapped(key.y + by.height / m.pitch))
     }
 
-    /// The resized key's width and height, in key units, on the snap steps.
+    /// The resized key's width and height, in key units: a quarter key at least.
     private func newSize(_ index: Int, _ m: DeckMetrics) -> CGSize {
         let key = layout.placed[index]
         let by = resize?.index == index ? resize!.by : .zero
-        let step = snap > 0 ? snap : 0.01
-        func land(_ from: Double, _ points: CGFloat) -> Double { max(step, ((from + points / m.pitch) / step).rounded() * step) }
-        return CGSize(width: land(key.w, by.width), height: land(key.h, by.height))
+        return CGSize(width: max(0.25, Self.snapped(key.w + by.width / m.pitch)), height: max(0.25, Self.snapped(key.h + by.height / m.pitch)))
     }
 
     private func offset(to target: CGPoint, from key: PlacedKey, _ m: DeckMetrics) -> CGSize {
@@ -395,7 +391,7 @@ struct KeyCap: View {
 
     private var picture: Picture {
         guard let action else { return .none }
-        if action.icon == .image, let path = action.image,
+        if action.icon == .image || action.icon == .favicon, let path = action.image,
            let image = NSImage(contentsOfFile: (path as NSString).expandingTildeInPath) {
             return .image(image)
         }

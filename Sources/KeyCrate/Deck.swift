@@ -191,6 +191,7 @@ enum Appearance: String, Codable, CaseIterable {
 /// What a key shows as its picture.
 enum KeyIcon: String, Codable, CaseIterable {
     case app, symbol, image  // app: the icon an extension shows, like Apps does for the app it opens
+    case favicon             // the icon of the web page the key opens, downloaded to `image`
 }
 
 struct KeyAction: Codable, Equatable {
@@ -244,9 +245,16 @@ struct KeyAction: Codable, Equatable {
         case "volumeDown": return KeyAction(action: .ext, target: "app.keycrate.audio/down")
         case "mute": return KeyAction(action: .ext, target: "app.keycrate.audio/mute")
         case "input": return KeyAction(action: .ext, target: "app.keycrate.keyboard-layout/switch", settings: given.map { ["layout": $0] })
-        case "text": return KeyAction(action: .ext, target: "app.keycrate.emoji/type", settings: given.map { ["text": $0] })
+        case "text", "emoji": return typing(given)
         default: return nil
         }
+    }
+
+    /// Type emoji for one emoji, Type text for anything else. One action typed both before #81.
+    static func typing(_ text: String?) -> KeyAction {
+        let emoji = text.map { $0.count == 1 && $0.first!.isEmoji } ?? false
+        return KeyAction(action: .ext, target: emoji ? "app.keycrate.emoji/emoji" : "app.keycrate.emoji/type",
+                         settings: text.map { [emoji ? "emoji" : "text": $0] })
     }
 }
 
@@ -273,6 +281,16 @@ extension KeyAction {
         } else {
             throw DecodingError.dataCorruptedError(forKey: .action, in: c, debugDescription: "Unknown action \"\(kind)\"")
         }
+        if target == "app.keycrate.emoji/type", let text = settings?["text"] { // an emoji key from before #81 is Type emoji now
+            (target, settings) = (Self.typing(text).target, Self.typing(text).settings)
+        }
+    }
+}
+
+extension Character {
+    /// Drawn as an emoji: 😂, ❤️ and 1️⃣, but not 1 or ©, which are emoji only with a variation selector.
+    var isEmoji: Bool {
+        unicodeScalars.contains { $0.properties.isEmojiPresentation } || (unicodeScalars.count > 1 && unicodeScalars.first?.properties.isEmoji == true)
     }
 }
 
@@ -312,7 +330,12 @@ struct Extension: Decodable, Equatable {
     }
     func action(_ id: String) -> Action? { actions.first { $0.id == id } }
 
-    /// How the install dialog and Settings name what it may reach; nil when it needs nothing.
+    static let localNetwork = "Local network"
+
+    /// What it may reach, one name each, for Settings' Permissions: "Local network" for `local`, else the host.
+    static func permissions(_ network: [String]?) -> [String] { (network ?? []).map { $0 == "local" ? localNetwork : $0 } }
+
+    /// What it may reach, as a sentence for the command line; nil when it needs nothing.
     static func reach(_ network: [String]?) -> String? {
         guard let network, !network.isEmpty else { return nil }
         return network.map { $0 == "local" ? "your local network" : $0 }.formatted(.list(type: .and))
@@ -531,6 +554,12 @@ struct ConfigError: Error, CustomStringConvertible {
     var extensions: [String: Extension] = [:]  // by manifest id
     var faces: [String: Live] = [:]            // what extensions showed on their keys, by KeyAction.face; not saved
     var error: String?                         // config unreadable: shown, and saving stays off
+
+    /// Where a shortcut's keys are looked up. They're keys of a real keyboard, which a deck of your own needn't have
+    /// (a grid without Space): the default deck's layout, else the keyboards you own, else any.
+    var shortcutLayout: Layout? {
+        ([config.keyboard] + config.keyboards + layouts.keys.sorted()).lazy.compactMap { self.layouts[$0] }.first { $0.code(for: "space") != nil }
+    }
 
     static let dir = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/keycrate")
     static var configURL: URL { dir.appending(path: "config.json") }

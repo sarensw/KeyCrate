@@ -119,6 +119,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                                 object: nil, suspensionBehavior: .deliverImmediately)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        // dev: `--dark` for screenshots of Settings in dark mode, without changing the Mac's appearance
+        if CommandLine.arguments.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
         ready() // the first ⌘Space shouldn't pay for SwiftUI's first layout either
         log.info("launched")
         // dev: open without the hotkey; `--show 0.5` half a second later, like a ⌘Space; `--level level-2` on a level
@@ -193,7 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func registerHotkey() {
         let config = store.config
-        let layout = store.layouts[config.keyboard] ?? store.layouts.values.first
+        let layout = store.shortcutLayout
         let ok = layout.flatMap { config.parsedHotkey(in: $0) }.map { HotKey.register(code: $0.code, modifiers: $0.modifiers) } ?? false
         registeredHotkey = config.hotkey
         deck.hotkey = ok ? config.hotkey : "\(config.hotkey) unavailable"
@@ -527,27 +529,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settings == nil {
             let view = SettingsView(store: store, preview: { [weak self] in self?.preview($0) },
                                     hotkeyChanged: { [weak self] in self?.registerHotkey() })
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = "KeyCrate Settings"
+            let hosting = NSHostingController(rootView: view)
+            hosting.sceneBridgingOptions = [.toolbars] // the deck picker, levels and tabs sit in the title bar
+            let window = NSWindow(contentViewController: hosting)
+            window.title = "KeyCrate"
+            window.titleVisibility = .hidden
             window.isReleasedWhenClosed = false
-            window.styleMask.insert(.resizable)
-            window.contentMinSize = NSSize(width: 720, height: 480) // small screens, like a test VM's: every page scrolls
-            window.setContentSize(NSSize(width: 1060, height: 760))
+            window.styleMask.insert([.resizable, .fullSizeContentView])
+            window.toolbarStyle = .unified
+            window.titlebarAppearsTransparent = true // the rail runs up to the window's top, under its buttons
+            window.contentMinSize = NSSize(width: 760, height: 560) // small screens, like a test VM's
+            window.setContentSize(NSSize(width: 1280, height: 840)) // the deck, its panel and the inspector
             // dev: `--settings-size 1200x1400` for screenshots of whole pages
             if let i = CommandLine.arguments.firstIndex(of: "--settings-size"),
                let size = CommandLine.arguments.dropFirst(i + 1).first?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
                 window.setContentSize(NSSize(width: size[0], height: size[1]))
+                window.center()
+            } else {
+                window.center()
+                window.setFrameAutosaveName("KeyCrate") // restores where and how big you left it, if you did
             }
             NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
                 NSApp.setActivationPolicy(.accessory) // back to menu bar only
                 if let self, panel.onlyToLookAt { hide() } // a preview goes with Settings
             }
-            window.center()
             settings = window
         }
         // A regular app while Settings is open: Dock icon, ⌘Tab, and the Edit menu text fields need for ⌘C/⌘V.
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true) // macOS refuses a plain activate() after ⌘, in the deck: Settings came up behind
+        // macOS refuses a plain activate() after ⌘, in the deck: Settings came up behind.
+        // dev: screenshots (`--settings-size`) stay behind your windows and leave your typing where it is.
+        if !CommandLine.arguments.contains("--settings-size") { NSApp.activate(ignoringOtherApps: true) }
         settings?.makeKeyAndOrderFront(nil)
     }
 }

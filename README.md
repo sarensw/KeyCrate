@@ -39,7 +39,8 @@ The bundled extensions' actions, for example `"b": {"action": "extension", "targ
 | `app.keycrate.audio/up`, `…/down` | — | hold Shift to tap again or hold the key. The two keys form one slider |
 | `app.keycrate.audio/mute` | — | toggles |
 | `app.keycrate.keyboard-layout/switch` | `layout`: an input source ID, e.g. `com.apple.keylayout.German` | none = the next enabled layout |
-| `app.keycrate.emoji/type` | `text`: an emoji or any text | typed into the app in front, see Levels |
+| `app.keycrate.emoji/emoji` | `emoji`: one emoji | typed into the app in front, see Levels |
+| `app.keycrate.emoji/type` | `text`: any text | typed into the app in front |
 | `app.keycrate.system-stats/cpu`, `…/memory`, `…/storage` | `volume` for storage: a path | press for Activity Monitor or Disk Utility |
 
 Configs from before these were extensions still work: KeyCrate reads `open`, `volumeUp`, `volumeDown`, `mute`, `input` and `text` as these actions, and writes them that way when it saves.
@@ -56,34 +57,35 @@ In `config.json`:
 - `"appearance"`: `"system"` (default), `"dark"` or `"light"`.
 - `"decks"`: per keyboard, a different `look` or `appearance`, and `hidden` keys taken off the deck, for example `{"dygma-raise": {"appearance": "light", "hidden": ["fn", "☰"]}}`.
 
-In Settings, each deck's page has three tabs:
+Settings opens on the deck of the keyboard you type on, like a keyboard configurator: the deck as big as the window allows with its levels above it, under it a panel that keeps its height, so the deck never moves, and on the right an inspector. A rail on the left switches to Extensions and to Settings (General and Keyboards).
 
-- **Keys:** the deck as wide as the page. Click a key to give it an action and a look, in the editor below the deck. Drag a key onto another to move its action there; if that one has an action too, they trade places. ⌘-click several keys to give them one look or color together.
-- **Layout:** hide keys you don't use, or, on your own decks, move, resize, add and remove keys.
-- **General:** the deck's look, appearance, key labels, and where on the screen it shows up.
+- **The deck menu** (top left): every deck, and New Deck…, Copy Deck, Export… and, for your own decks, Move Deck to Trash (you can get it back from the Trash).
+- **Keys** (top middle): pick Main or a level above the deck. Click a key, then an action in the panel's list (it has a search field), or drag an action onto any key. Remove Action under the list takes it off again. Next to the list: what the key's action needs, and the key's look. Drag a key onto another to move its action there; if that one has an action too, they trade places. ⌘-click several keys to give them one look or color together.
+- **Layout** (top middle): hide keys you don't use, or, on your own decks, move, resize, add and remove keys.
+- **The inspector** (the button top right): the level's name, shortcut and what its empty keys do; the deck's look, appearance, key labels and where on the screen it shows up; and which keyboards show this deck.
 
 When you change a look, appearance or the key size, a real deck shows it at the bottom of the screen for a few seconds, as 9 × 4 of your own keys. Show on Screen shows it again.
 
 Per key, next to its action:
 
 - `"color"`: the key's background, like `"#C8352E"`. Without one, its action picks it: green for volume, orange for mute, and so on.
-- `"icon"`: `"app"` (default for apps: the app's own icon over the whole key, or whole in the middle of a wider key), `"symbol"` or `"image"` (with `"image"`, a file path).
+- `"icon"`: `"app"` (default for apps: the app's own icon over the whole key, or whole in the middle of a wider key), `"favicon"` (for a key that opens a web page: KeyCrate downloads the site's icon to `~/.config/keycrate/favicons`), `"symbol"` or `"image"` (with `"image"` and `"favicon"`, the picture's file path).
 - `"symbol"`: any SF Symbol name, instead of the default.
 - `"look"`: this key's own look.
 - `"showLetter"` and `"showTitle"`: `false` hides them.
 
 ## Your own decks
 
-Settings → New Deck… starts from a blank grid or from a copy of any deck. A deck that ships with KeyCrate has Copy Deck on its Layout tab.
+New Deck… in the deck menu starts from a blank grid or from a copy of any deck. A deck that ships with KeyCrate has Copy Deck in that menu and on Layout.
 
 - **Keys sit where they sit on your keyboard:** a 3 × 3 grid is Q W E, A S D, Z X C, and a fourth row starts at 1. Keys past the rows take the next free one from 1–0, Q–P, A–L, Z–/.
-- **Editing:** on the Layout tab, drag a key to move it, or its corner to resize it. Snap to the grid, to ¼ key, or not at all.
-- **The palette:** above the deck on the Keys tab. Drag an action onto a key, or between the keys of your own deck to make a new key with it.
+- **Editing:** on Layout, drag a key to move it, or its corner to resize it, in ¼ keys, the steps of the numbers next to it. Add Key and Remove Key are on the left.
+- **The list of actions:** on Keys. Drag an action onto a key, or between the keys of your own deck to make a new key with it.
 - **Exact numbers:** X, Y, width and height, in keys. Half steps make the MacBook's small arrows, and a second part makes an L-shaped Enter.
 - **Key to press:** click it, then press the key that should press this one.
 - **Removing keys:** leaves gaps and holes, and the plate follows any shape: a cross, a C, a strip, an L in the corner of the screen.
 
-**Sharing:** Export… on a deck's Layout tab saves its layout as a file. In New Deck…, Import a File… reads one back, or reads a keyboard from [keyboard-layout-editor.com](http://www.keyboard-layout-editor.com) (its Download JSON). Legends find their keys (Esc, Tab, Shift, letters, digits); any other legend takes the next free key.
+**Sharing:** Export… in the deck menu saves its layout as a file. In New Deck…, Import a File… reads one back, or reads a keyboard from [keyboard-layout-editor.com](http://www.keyboard-layout-editor.com) (its Download JSON). Legends find their keys (Esc, Tab, Shift, letters, digits); any other legend takes the next free key.
 
 Your decks are files in `~/.config/keycrate/layouts`, with each key's place and size in key units:
 
@@ -101,7 +103,7 @@ The config KeyCrate starts with has a second level, set up as emojis: the 20 mos
 
 ```json
 "levels": [{"id": "level-2", "name": "Emoji", "symbol": "😀", "hotkey": "ctrl+cmd+space", "fallThrough": false,
-            "keys": {"q": {"action": "extension", "target": "app.keycrate.emoji/type", "settings": {"text": "😂"}}, "d": {"action": "back"}}}],
+            "keys": {"q": {"action": "extension", "target": "app.keycrate.emoji/emoji", "settings": {"emoji": "😂"}}, "d": {"action": "back"}}}],
 "keys": {"d": {"action": "level", "target": "level-2"}}
 ```
 
@@ -132,7 +134,7 @@ Settings → General → AI assistants adds the KeyCrate skill to Claude Code (`
 An extension is a small WebAssembly program (WASI 0.1, so Rust, Go, C, Zig…) with a `manifest.json`:
 - KeyCrate runs it inside its own process with [WasmKit](https://github.com/swiftwasm/WasmKit) while the deck is open, and talks to it in JSON lines over stdin/stdout. It also runs for a moment whenever KeyCrate readies the deck (at launch, after a change), and KeyCrate keeps what its keys show, so they're drawn from the deck's first frame.
 - It puts content on keys (title, SF Symbol, an app's icon, meter), and asks KeyCrate for the rest: CPU, memory and disk numbers, the volume, the keyboard layout, HTTP to the hosts its manifest lists, opening an app or URL. Opening something and changing the volume or layout work only after a press of its key. It sees no files but its own `/data` folder.
-- **Bundled:** everything on a key is an extension, KeyCrate's own too, each a short Rust program in `Extensions/`: Apps (an app, file or folder, with its icon), Links, Audio (volume up and down as one slider, and mute), Keyboard Layout, Emoji (types an emoji or any text), and System Stats (CPU, memory and free space on the startup disk or a volume you pick; pressed, they open Activity Monitor or Disk Utility).
+- **Bundled:** everything on a key is an extension, KeyCrate's own too, each a short Rust program in `Extensions/`: Apps (an app, file or folder, with its icon), Links, Audio (volume up and down as one slider, and mute), Keyboard Layout, Emoji & Text (types an emoji, or a text), and System Stats (CPU, memory and free space on the startup disk or a volume you pick; pressed, they open Activity Monitor or Disk Utility).
 - **Marketplace:** [keycrate-marketplace](https://github.com/sarensw/keycrate-marketplace) builds extensions from reviewed source, like Philips Hue. Settings → Extensions → Browse installs them, after you agree to what they connect to.
 - **Your own:** they go in `~/.config/keycrate/extensions/<id>/`.
 - **Building one:** the protocol, templates and test steps are in [`.claude/skills/keycrate-extension/SKILL.md`](.claude/skills/keycrate-extension/SKILL.md), also printed by `keycrate guide`. Claude Code picks it up in this repo, so you can ask it to "make a KeyCrate key that shows my battery". Other assistants can read the same file.

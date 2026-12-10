@@ -16,8 +16,8 @@ enum Command {
         keycrate keys [--level <id>]           what each key of your deck does
         keycrate set <key> <action> [<target>] [--title <t>] [--color <#RRGGBB>] [--symbol <SF Symbol>] [--level <id>] [--<setting> <value>]
             <extension>/<action> (see: keycrate extensions), e.g. apps/open --app <path> · links/open --url <URL> · audio/up
-            · audio/down · audio/mute · keyboard-layout/switch [--layout <input source id>] · emoji/type --text <emoji or text>
-            short for those: open <app, file or URL> · volumeUp · volumeDown · mute · input [<input source id>] · text <emoji or text>
+            · audio/down · audio/mute · keyboard-layout/switch [--layout <input source id>] · emoji/emoji --emoji <emoji> · emoji/type --text <text>
+            short for those: open <app, file or URL> · volumeUp · volumeDown · mute · input [<input source id>] · emoji <emoji> · text <text>
             shell <command> · goToFolder · level <id> · nextLevel · previousLevel · back
         keycrate clear <key> [--level <id>]
         keycrate decks                         every deck, and which one your keyboard shows
