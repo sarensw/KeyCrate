@@ -443,3 +443,9 @@ private func bundledExtensions() throws -> [Extension] {
     #expect(keys["b"] == KeyAction(action: .ext, target: "app.keycrate.emoji/type", settings: ["text": "Grüße"]))
     #expect(keys["c"]?.target == "app.keycrate.emoji/type", "a digit is text, not an emoji")
 }
+
+@Test func faviconsBiggestFirst() {
+    let html = #"<head><link rel="icon" href="/favicon-32.png" sizes="32x32"><link rel='apple-touch-icon' href="https://cdn.example.com/touch.png"><link rel="stylesheet" href="/site.css"></head>"#
+    #expect(Favicon.links(in: html, base: URL(string: "https://example.com/docs/page")!).map(\.absoluteString)
+            == ["https://cdn.example.com/touch.png", "https://example.com/favicon-32.png"])
+}
