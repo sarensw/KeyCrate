@@ -1,4 +1,4 @@
-// KeyCrate extension: a key that types an emoji, or any text, into the app in front.
+// KeyCrate extension: keys that type an emoji (Type emoji), or a text (Type text), into the app in front.
 // Protocol: .claude/skills/keycrate-extension/SKILL.md in the KeyCrate repo.
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
@@ -24,7 +24,8 @@ fn main() {
     for line in io::stdin().lock().lines().map_while(Result::ok) { // ends at EOF
         let Ok(event) = serde_json::from_str::<Value>(&line) else { continue };
         let key = &event["key"];
-        let text = event["settings"]["text"].as_str().unwrap_or_default();
+        let setting = if event["action"] == "emoji" { "emoji" } else { "text" };
+        let text = event["settings"][setting].as_str().unwrap_or_default();
         if text.is_empty() {
             continue; // nothing to type yet: the key keeps the action's own symbol and name
         }

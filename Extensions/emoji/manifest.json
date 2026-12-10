@@ -1,11 +1,13 @@
 {
   "id": "app.keycrate.emoji",
-  "name": "Emoji",
-  "version": "1.0.0",
+  "name": "Emoji & Text",
+  "version": "1.1.0",
   "author": "KeyCrate",
-  "description": "Types an emoji, or any text, into the app in front. macOS asks once for Accessibility access; until then, it goes to the clipboard.",
+  "description": "Types an emoji, or a text, into the app in front. macOS asks once for Accessibility access; until then, it goes to the clipboard.",
   "actions": [
-    { "id": "type", "name": "Type emoji or text", "symbol": "face.smiling", "color": "#3A3A3C", "repeats": true,
-      "settings": [ { "key": "text", "title": "Text", "type": "emoji", "placeholder": "An emoji or any text" } ] }
+    { "id": "emoji", "name": "Type emoji", "symbol": "face.smiling", "color": "#3A3A3C", "repeats": true,
+      "settings": [ { "key": "emoji", "title": "Emoji", "type": "emoji" } ] },
+    { "id": "type", "name": "Type text", "symbol": "text.cursor", "color": "#3A3A3C", "repeats": true,
+      "settings": [ { "key": "text", "title": "Text", "placeholder": "Any text, like your email signature" } ] }
   ]
 }

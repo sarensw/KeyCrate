@@ -51,7 +51,7 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(config.keys["g"] == KeyAction(action: .ext, target: "app.keycrate.links/open", settings: ["url": "https://github.com"]))
     #expect(config.keys["u"]?.target == "app.keycrate.audio/up" && config.keys["m"]?.target == "app.keycrate.audio/mute")
     #expect(config.keys["s"]?.settings == ["layout": "com.apple.keylayout.German"] && config.keys["x"]?.settings == nil)
-    #expect(config.keys["t"] == KeyAction(action: .ext, target: "app.keycrate.emoji/type", settings: ["text": "🎉"]))
+    #expect(config.keys["t"] == KeyAction(action: .ext, target: "app.keycrate.emoji/emoji", settings: ["emoji": "🎉"]))
     // Saved, they're written as what they are now.
     let saved = try JSONEncoder().encode(config.keys)
     #expect(try JSONDecoder().decode([String: KeyAction].self, from: saved) == config.keys)
@@ -347,7 +347,7 @@ private func bundledExtensions() throws -> [Extension] {
     let layout = try Store.decode(Layout.self, from: resources.appending(path: "layouts/dygma-raise.json"))
     var config = try Store.decode(Config.self, from: resources.appending(path: "config.json"))
     let second = try #require(config.levels.first)
-    let laughing = KeyAction(action: .ext, target: "app.keycrate.emoji/type", settings: ["text": "😂"])
+    let laughing = KeyAction(action: .ext, target: "app.keycrate.emoji/emoji", settings: ["emoji": "😂"])
     #expect(second.id == "level-2" && second.keys.values.filter { $0.target == laughing.target }.count == 20 && second.keys["d"]?.action == .back)
     #expect(config.actions(in: layout)[kVK_ANSI_D] == KeyAction(action: .level, target: second.id))
     #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_Q] == laughing)
@@ -433,4 +433,13 @@ private func bundledExtensions() throws -> [Extension] {
     #expect(layout.placed[11].key.code == kVK_RightShift && layout.placed[11].w == 2.75)
     #expect(layout.placed[12].key.code == kVK_Space && layout.placed[12].y == 4)
     #expect(throws: ConfigError.self) { try KLE.layout(Data("{}".utf8), name: "x", labels: [:]) }
+}
+
+@Test func typeEmojiOrTextBecomesOneOfTwo() throws {
+    // One action typed both before #81: a single emoji is Type emoji now, anything else Type text.
+    let json = #"{"keys": {"a": {"action": "extension", "target": "app.keycrate.emoji/type", "settings": {"text": "❤️"}}, "b": {"action": "extension", "target": "app.keycrate.emoji/type", "settings": {"text": "Grüße"}}, "c": {"action": "text", "target": "1"}}}"#
+    let keys = try JSONDecoder().decode(Config.self, from: Data(json.utf8)).keys
+    #expect(keys["a"] == KeyAction(action: .ext, target: "app.keycrate.emoji/emoji", settings: ["emoji": "❤️"]))
+    #expect(keys["b"] == KeyAction(action: .ext, target: "app.keycrate.emoji/type", settings: ["text": "Grüße"]))
+    #expect(keys["c"]?.target == "app.keycrate.emoji/type", "a digit is text, not an emoji")
 }

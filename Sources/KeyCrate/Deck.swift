@@ -244,9 +244,16 @@ struct KeyAction: Codable, Equatable {
         case "volumeDown": return KeyAction(action: .ext, target: "app.keycrate.audio/down")
         case "mute": return KeyAction(action: .ext, target: "app.keycrate.audio/mute")
         case "input": return KeyAction(action: .ext, target: "app.keycrate.keyboard-layout/switch", settings: given.map { ["layout": $0] })
-        case "text": return KeyAction(action: .ext, target: "app.keycrate.emoji/type", settings: given.map { ["text": $0] })
+        case "text", "emoji": return typing(given)
         default: return nil
         }
+    }
+
+    /// Type emoji for one emoji, Type text for anything else. One action typed both before #81.
+    static func typing(_ text: String?) -> KeyAction {
+        let emoji = text.map { $0.count == 1 && $0.first!.isEmoji } ?? false
+        return KeyAction(action: .ext, target: emoji ? "app.keycrate.emoji/emoji" : "app.keycrate.emoji/type",
+                         settings: text.map { [emoji ? "emoji" : "text": $0] })
     }
 }
 
@@ -273,6 +280,16 @@ extension KeyAction {
         } else {
             throw DecodingError.dataCorruptedError(forKey: .action, in: c, debugDescription: "Unknown action \"\(kind)\"")
         }
+        if target == "app.keycrate.emoji/type", let text = settings?["text"] { // an emoji key from before #81 is Type emoji now
+            (target, settings) = (Self.typing(text).target, Self.typing(text).settings)
+        }
+    }
+}
+
+extension Character {
+    /// Drawn as an emoji: 😂, ❤️ and 1️⃣, but not 1 or ©, which are emoji only with a variation selector.
+    var isEmoji: Bool {
+        unicodeScalars.contains { $0.properties.isEmojiPresentation } || (unicodeScalars.count > 1 && unicodeScalars.first?.properties.isEmoji == true)
     }
 }
 
