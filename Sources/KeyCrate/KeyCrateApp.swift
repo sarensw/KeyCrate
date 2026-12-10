@@ -195,7 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func registerHotkey() {
         let config = store.config
-        let layout = store.layouts[config.keyboard] ?? store.layouts.values.first
+        let layout = store.shortcutLayout
         let ok = layout.flatMap { config.parsedHotkey(in: $0) }.map { HotKey.register(code: $0.code, modifiers: $0.modifiers) } ?? false
         registeredHotkey = config.hotkey
         deck.hotkey = ok ? config.hotkey : "\(config.hotkey) unavailable"

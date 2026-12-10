@@ -555,6 +555,12 @@ struct ConfigError: Error, CustomStringConvertible {
     var faces: [String: Live] = [:]            // what extensions showed on their keys, by KeyAction.face; not saved
     var error: String?                         // config unreadable: shown, and saving stays off
 
+    /// Where a shortcut's keys are looked up. They're keys of a real keyboard, which a deck of your own needn't have
+    /// (a grid without Space): the default deck's layout, else the keyboards you own, else any.
+    var shortcutLayout: Layout? {
+        ([config.keyboard] + config.keyboards + layouts.keys.sorted()).lazy.compactMap { self.layouts[$0] }.first { $0.code(for: "space") != nil }
+    }
+
     static let dir = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/keycrate")
     static var configURL: URL { dir.appending(path: "config.json") }
     static var extensionsDir: URL { dir.appending(path: "extensions") }

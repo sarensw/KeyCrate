@@ -327,16 +327,16 @@ private struct GeneralPane: View {
     let preview: (String?) -> Void
     let hotkeyChanged: () -> Void
     @State private var skillAdded = FileManager.default.fileExists(atPath: FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/skills/keycrate/SKILL.md").path)
-    @State private var activated = 0 // counts KeyCrate coming back to the front, where Raycast's shortcut may have changed meanwhile
+    @State private var activated = 0 // counts KeyCrate coming back to the front, where Spotlight's shortcut may have changed meanwhile
 
     var body: some View {
         Form {
             Section {
                 LabeledContent("Shortcut") {
-                    HotkeyRecorder(hotkey: $store.config.hotkey, layout: store.layouts[store.config.keyboard], changed: hotkeyChanged)
+                    HotkeyRecorder(hotkey: $store.config.hotkey, layout: store.shortcutLayout, changed: hotkeyChanged)
                 }
-                if let app = conflict {
-                    Label("\(app) uses this shortcut too. Pick another one here or in \(app), or your typing goes nowhere after the deck closes.",
+                if spotlightConflict {
+                    Label("Spotlight uses this shortcut too. Pick another one here, or turn off Spotlight's in System Settings.",
                           systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
@@ -420,10 +420,10 @@ private struct GeneralPane: View {
         }
     }
 
-    private var conflict: String? {
+    private var spotlightConflict: Bool {
         _ = activated // checked again each time KeyCrate comes back
-        guard let layout = store.layouts[store.config.keyboard], let parsed = store.config.parsedHotkey(in: layout) else { return nil }
-        return HotkeyConflicts.app(using: parsed.code, modifiers: parsed.modifiers)
+        guard let layout = store.shortcutLayout, let parsed = store.config.parsedHotkey(in: layout) else { return false }
+        return HotkeyConflicts.spotlight(uses: parsed.code, modifiers: parsed.modifiers)
     }
 }
 

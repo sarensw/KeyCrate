@@ -624,7 +624,7 @@ struct DeckPage: View {
                     LabeledContent("Shortcut") {
                         HStack {
                             HotkeyRecorder(hotkey: Binding { store.config.levels[i].hotkey ?? "" } set: { store.config.levels[i].hotkey = $0.isEmpty ? nil : $0 },
-                                           layout: store.layouts[store.config.keyboard], changed: hotkeyChanged) // as it gets registered
+                                           layout: store.shortcutLayout, changed: hotkeyChanged) // as it gets registered
                                 .id(store.config.levels[i].id) // a new level gets a new recorder
                             if store.config.levels[i].hotkey != nil {
                                 Button("Clear") { store.config.levels[i].hotkey = nil; hotkeyChanged() }

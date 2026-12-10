@@ -278,8 +278,15 @@ private func bundledExtensions() throws -> [Extension] {
     config.shows["dygma-raise"] = "macbook-pro-de"
     #expect(config.deckShown(on: "dygma-raise") == "macbook-pro-de")
     #expect(HotkeyRecorder.display("cmd+space") == "⌘ Space" && HotkeyRecorder.display("ctrl+opt+k") == "⌃⌥ K")
-    let raycast = try #require(HotkeyConflicts.parse("Command-49"))
-    #expect(raycast.code == 49 && raycast.modifiers == UInt32(cmdKey))
+}
+
+@Test func shortcutsAreReadOnAKeyboardWithASpaceKey() throws {
+    let store = Store()
+    store.layouts = ["grid": Layout(name: "My Grid", rows: [[Key(label: "Q", code: kVK_ANSI_Q)]]),
+                     "macbook-pro-de": try Store.decode(Layout.self, from: resources.appending(path: "layouts/macbook-pro-de.json"))]
+    store.config.keyboard = "grid" // a deck of your own, without Space, is the default one
+    let hotkey = try #require(store.shortcutLayout.flatMap { store.config.parsedHotkey(in: $0) })
+    #expect(hotkey.code == UInt32(kVK_Space) && hotkey.modifiers == UInt32(cmdKey))
 }
 
 @Test func glyphsOnDarkGlassArePastels() throws {
