@@ -43,9 +43,7 @@ struct InstalledPane: View {
                 if let description = ext.description {
                     Text(description).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                if let reach = Extension.reach(ext.network) {
-                    Label("Connects to \(reach)", systemImage: "network").font(.caption).foregroundStyle(.orange)
-                }
+                Permissions(network: ext.network)
             }
             Spacer(minLength: 12)
             Text(ext.version).monospacedDigit().foregroundStyle(.secondary)
@@ -54,6 +52,29 @@ struct InstalledPane: View {
             }
         }
         .padding(.vertical, 3)
+    }
+}
+
+/// What an extension may reach outside its sandbox: "Permissions:", then one per line. Nothing when it needs none.
+struct Permissions: View {
+    let network: [String]?
+
+    var body: some View {
+        let names = Extension.permissions(network)
+        if !names.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Permissions:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                ForEach(names, id: \.self) { name in
+                    Label {
+                        Text(name).foregroundStyle(.secondary)
+                    } icon: {
+                        Image(systemName: name == Extension.localNetwork ? "wifi" : "globe").foregroundStyle(.orange)
+                    }
+                    .font(.caption)
+                }
+            }
+            .padding(.top, 2)
+        }
     }
 }
 
@@ -78,13 +99,7 @@ struct BrowsePane: View {
                 PageHeader(title: "Browse", subtitle: "More for your keys, from the KeyCrate marketplace. Each one is built from source that was reviewed.") {
                     Tile(symbol: "bag.fill", color: .orange, size: 48)
                 }
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Search extensions", text: $query).textFieldStyle(.plain)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                SearchField(prompt: "Search extensions", text: $query)
                 if listings.isEmpty, let status {
                     ContentUnavailableView("Couldn't load the marketplace", systemImage: "wifi.exclamationmark", description: Text(status))
                 } else if loading {
@@ -109,7 +124,9 @@ struct BrowsePane: View {
             Button("Install") { Task { await install(listing) } }
             Button("Cancel", role: .cancel) {}
         } message: { listing in
-            Text("It can connect to \(Extension.reach(listing.network) ?? "nothing"). Everything else stays sealed off.")
+            let names = Extension.permissions(listing.network)
+            Text(names.isEmpty ? "It needs no permissions: it runs sealed off."
+                 : (["Permissions:"] + names.map { "• " + $0 } + ["", "Everything else stays sealed off."]).joined(separator: "\n"))
         }
     }
 
@@ -127,9 +144,7 @@ struct BrowsePane: View {
             if let description = listing.description {
                 Text(description).font(.callout).foregroundStyle(.secondary).lineLimit(4).fixedSize(horizontal: false, vertical: true)
             }
-            if let reach = Extension.reach(listing.network) {
-                Label("Connects to \(reach)", systemImage: "network").font(.caption).foregroundStyle(.orange)
-            }
+            Permissions(network: listing.network)
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -537,18 +537,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.isReleasedWhenClosed = false
             window.styleMask.insert([.resizable, .fullSizeContentView])
             window.toolbarStyle = .unified
+            window.titlebarAppearsTransparent = true // the rail runs up to the window's top, under its buttons
             window.contentMinSize = NSSize(width: 760, height: 560) // small screens, like a test VM's
-            window.setContentSize(NSSize(width: 1100, height: 800))
+            window.setContentSize(NSSize(width: 1280, height: 840)) // the deck, its panel and the inspector
             // dev: `--settings-size 1200x1400` for screenshots of whole pages
             if let i = CommandLine.arguments.firstIndex(of: "--settings-size"),
                let size = CommandLine.arguments.dropFirst(i + 1).first?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
                 window.setContentSize(NSSize(width: size[0], height: size[1]))
+                window.center()
+            } else {
+                window.center()
+                window.setFrameAutosaveName("KeyCrate") // restores where and how big you left it, if you did
             }
             NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
                 NSApp.setActivationPolicy(.accessory) // back to menu bar only
                 if let self, panel.onlyToLookAt { hide() } // a preview goes with Settings
             }
-            window.center()
             settings = window
         }
         // A regular app while Settings is open: Dock icon, ⌘Tab, and the Edit menu text fields need for ⌘C/⌘V.

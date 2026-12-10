@@ -449,3 +449,8 @@ private func bundledExtensions() throws -> [Extension] {
     #expect(Favicon.links(in: html, base: URL(string: "https://example.com/docs/page")!).map(\.absoluteString)
             == ["https://cdn.example.com/touch.png", "https://example.com/favicon-32.png"])
 }
+
+@Test func draggedKeysLandOnQuarterKeys() {
+    #expect(DeckView.snapped(1.3) == 1.25)
+    #expect(DeckView.snapped(-0.1).sign == .plus, "dragged to the edge: 0, not -0")
+}

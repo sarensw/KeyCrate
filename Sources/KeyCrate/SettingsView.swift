@@ -64,31 +64,14 @@ struct SettingsView: View {
 
     /// Decks first, extensions next, settings at the bottom.
     private var rail: some View {
-        VStack(spacing: 8) {
-            railButton("Decks", symbol: "keyboard", on: page == .decks) { page = .decks }
-            railButton("Extensions", symbol: "puzzlepiece.extension", on: [.installed, .browse].contains(page)) { page = .installed }
+        VStack(spacing: 6) {
+            RailButton(title: "Decks", symbol: "keyboard", on: page == .decks) { page = .decks }
+            RailButton(title: "Extensions", symbol: "puzzlepiece.extension", on: [.installed, .browse].contains(page)) { page = .installed }
             Spacer()
-            railButton("Settings", symbol: "gearshape", on: [.general, .keyboards].contains(page)) { page = .general }
+            RailButton(title: "Settings", symbol: "gearshape", on: [.general, .keyboards].contains(page)) { page = .general }
         }
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-    }
-
-    private func railButton(_ title: String, symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .medium))
-                    .frame(width: 48, height: 34)
-                    .background(on ? Color.accentColor.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                Text(title).font(.system(size: 10, weight: .medium))
-            }
-            .foregroundStyle(on ? Color.accentColor : .secondary)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     /// The deck you picked, else the one your keyboard shows.
@@ -123,6 +106,52 @@ struct SettingsView: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .fixedSize()
+    }
+}
+
+/// Icon over name, and all of it lights up for the page you're on, like Bazecor's.
+private struct RailButton: View {
+    let title: String
+    let symbol: String
+    let on: Bool
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(height: 22)
+                Text(title).font(.system(size: 10, weight: .medium)).lineLimit(1).fixedSize()
+            }
+            .foregroundStyle(on ? Color.accentColor : .secondary)
+            .frame(width: 68, height: 56)
+            .background(on ? Color.accentColor.opacity(0.15) : hover ? Color.primary.opacity(0.06) : .clear,
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// A magnifying glass, the text, and a button that clears it: the search in Browse and in a deck's list of actions.
+struct SearchField: View {
+    let prompt: String
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField(prompt, text: $text).textFieldStyle(.plain)
+            if !text.isEmpty {
+                Button("Clear", systemImage: "xmark.circle.fill") { text = "" }
+                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 }
 

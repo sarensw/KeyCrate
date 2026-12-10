@@ -191,6 +191,7 @@ enum Appearance: String, Codable, CaseIterable {
 /// What a key shows as its picture.
 enum KeyIcon: String, Codable, CaseIterable {
     case app, symbol, image  // app: the icon an extension shows, like Apps does for the app it opens
+    case favicon             // the icon of the web page the key opens, downloaded to `image`
 }
 
 struct KeyAction: Codable, Equatable {
@@ -329,7 +330,12 @@ struct Extension: Decodable, Equatable {
     }
     func action(_ id: String) -> Action? { actions.first { $0.id == id } }
 
-    /// How the install dialog and Settings name what it may reach; nil when it needs nothing.
+    static let localNetwork = "Local network"
+
+    /// What it may reach, one name each, for Settings' Permissions: "Local network" for `local`, else the host.
+    static func permissions(_ network: [String]?) -> [String] { (network ?? []).map { $0 == "local" ? localNetwork : $0 } }
+
+    /// What it may reach, as a sentence for the command line; nil when it needs nothing.
     static func reach(_ network: [String]?) -> String? {
         guard let network, !network.isEmpty else { return nil }
         return network.map { $0 == "local" ? "your local network" : $0 }.formatted(.list(type: .and))
