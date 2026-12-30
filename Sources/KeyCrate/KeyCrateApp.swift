@@ -490,7 +490,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log.info("text copied accessibility=false")
             return
         }
-        log.info("text typed held=\(held, privacy: .public)")
+        // secure=true: some app (a password field, Terminal's Secure Keyboard Entry) blocks typed events for everyone else.
+        let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none"
+        log.info("text typed held=\(held, privacy: .public) app=\(app, privacy: .public) secure=\(IsSecureEventInputEnabled(), privacy: .public)")
         if held {
             Typist.type(text, to: NSWorkspace.shared.frontmostApplication?.processIdentifier)
         } else {

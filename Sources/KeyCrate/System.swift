@@ -213,9 +213,10 @@ enum HotKey {
 /// Types text into the app in front, the way a keyboard would. That needs Accessibility access, which macOS
 /// asks for once; without it, the text goes to the clipboard.
 enum Typist {
-    /// Asked anew each time. AXIsProcessTrusted() keeps its first answer while KeyCrate runs, so it missed KeyCrate being
-    /// taken off the Accessibility list, and KeyCrate typed into nowhere. That list's switch allows posting events too.
-    static var trusted: Bool { CGPreflightPostEventAccess() }
+    /// AXIsProcessTrusted() asks macOS again after the Accessibility switch changes, so access granted while KeyCrate
+    /// runs counts at once. CGPreflightPostEventAccess() kept its first "no" until KeyCrate restarted (#85).
+    /// ponytail: KeyCrate removed from the list with "–" while it runs still reads as trusted until it restarts.
+    static var trusted: Bool { AXIsProcessTrusted() }
 
     static func askForAccess() {
         AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
