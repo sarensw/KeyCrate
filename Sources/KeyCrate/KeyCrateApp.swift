@@ -490,6 +490,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log.info("text copied accessibility=false")
             return
         }
+        log.info("text typed held=\(held, privacy: .public)")
         if held {
             Typist.type(text, to: NSWorkspace.shared.frontmostApplication?.processIdentifier)
         } else {
