@@ -51,7 +51,7 @@ private let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponen
     #expect(config.keys["g"] == KeyAction(action: .ext, target: "app.keycrate.links/open", settings: ["url": "https://github.com"]))
     #expect(config.keys["u"]?.target == "app.keycrate.audio/up" && config.keys["m"]?.target == "app.keycrate.audio/mute")
     #expect(config.keys["s"]?.settings == ["layout": "com.apple.keylayout.German"] && config.keys["x"]?.settings == nil)
-    #expect(config.keys["t"] == KeyAction(action: .ext, target: "app.keycrate.emoji/type", settings: ["text": "🎉"]))
+    #expect(config.keys["t"] == KeyAction(action: .ext, target: "app.keycrate.emoji/emoji", settings: ["emoji": "🎉"]))
     // Saved, they're written as what they are now.
     let saved = try JSONEncoder().encode(config.keys)
     #expect(try JSONDecoder().decode([String: KeyAction].self, from: saved) == config.keys)
@@ -278,8 +278,15 @@ private func bundledExtensions() throws -> [Extension] {
     config.shows["dygma-raise"] = "macbook-pro-de"
     #expect(config.deckShown(on: "dygma-raise") == "macbook-pro-de")
     #expect(HotkeyRecorder.display("cmd+space") == "⌘ Space" && HotkeyRecorder.display("ctrl+opt+k") == "⌃⌥ K")
-    let raycast = try #require(HotkeyConflicts.parse("Command-49"))
-    #expect(raycast.code == 49 && raycast.modifiers == UInt32(cmdKey))
+}
+
+@Test func shortcutsAreReadOnAKeyboardWithASpaceKey() throws {
+    let store = Store()
+    store.layouts = ["grid": Layout(name: "My Grid", rows: [[Key(label: "Q", code: kVK_ANSI_Q)]]),
+                     "macbook-pro-de": try Store.decode(Layout.self, from: resources.appending(path: "layouts/macbook-pro-de.json"))]
+    store.config.keyboard = "grid" // a deck of your own, without Space, is the default one
+    let hotkey = try #require(store.shortcutLayout.flatMap { store.config.parsedHotkey(in: $0) })
+    #expect(hotkey.code == UInt32(kVK_Space) && hotkey.modifiers == UInt32(cmdKey))
 }
 
 @Test func glyphsOnDarkGlassArePastels() throws {
@@ -347,7 +354,7 @@ private func bundledExtensions() throws -> [Extension] {
     let layout = try Store.decode(Layout.self, from: resources.appending(path: "layouts/dygma-raise.json"))
     var config = try Store.decode(Config.self, from: resources.appending(path: "config.json"))
     let second = try #require(config.levels.first)
-    let laughing = KeyAction(action: .ext, target: "app.keycrate.emoji/type", settings: ["text": "😂"])
+    let laughing = KeyAction(action: .ext, target: "app.keycrate.emoji/emoji", settings: ["emoji": "😂"])
     #expect(second.id == "level-2" && second.keys.values.filter { $0.target == laughing.target }.count == 20 && second.keys["d"]?.action == .back)
     #expect(config.actions(in: layout)[kVK_ANSI_D] == KeyAction(action: .level, target: second.id))
     #expect(config.actions(in: layout, level: second.id)[kVK_ANSI_Q] == laughing)
@@ -433,4 +440,24 @@ private func bundledExtensions() throws -> [Extension] {
     #expect(layout.placed[11].key.code == kVK_RightShift && layout.placed[11].w == 2.75)
     #expect(layout.placed[12].key.code == kVK_Space && layout.placed[12].y == 4)
     #expect(throws: ConfigError.self) { try KLE.layout(Data("{}".utf8), name: "x", labels: [:]) }
+}
+
+@Test func typeEmojiOrTextBecomesOneOfTwo() throws {
+    // One action typed both before #81: a single emoji is Type emoji now, anything else Type text.
+    let json = #"{"keys": {"a": {"action": "extension", "target": "app.keycrate.emoji/type", "settings": {"text": "❤️"}}, "b": {"action": "extension", "target": "app.keycrate.emoji/type", "settings": {"text": "Grüße"}}, "c": {"action": "text", "target": "1"}}}"#
+    let keys = try JSONDecoder().decode(Config.self, from: Data(json.utf8)).keys
+    #expect(keys["a"] == KeyAction(action: .ext, target: "app.keycrate.emoji/emoji", settings: ["emoji": "❤️"]))
+    #expect(keys["b"] == KeyAction(action: .ext, target: "app.keycrate.emoji/type", settings: ["text": "Grüße"]))
+    #expect(keys["c"]?.target == "app.keycrate.emoji/type", "a digit is text, not an emoji")
+}
+
+@Test func faviconsBiggestFirst() {
+    let html = #"<head><link rel="icon" href="/favicon-32.png" sizes="32x32"><link rel='apple-touch-icon' href="https://cdn.example.com/touch.png"><link rel="stylesheet" href="/site.css"></head>"#
+    #expect(Favicon.links(in: html, base: URL(string: "https://example.com/docs/page")!).map(\.absoluteString)
+            == ["https://cdn.example.com/touch.png", "https://example.com/favicon-32.png"])
+}
+
+@Test func draggedKeysLandOnQuarterKeys() {
+    #expect(DeckView.snapped(1.3) == 1.25)
+    #expect(DeckView.snapped(-0.1).sign == .plus, "dragged to the edge: 0, not -0")
 }

@@ -23,6 +23,7 @@
 		7D2F6AC8FDC8C0A0ADF58F94 /* Keyboards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18FBFF9519B3EBA2B377F24E /* Keyboards.swift */; };
 		977C237A6792A863147695DD /* ExtensionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67836BDC15408E3B55EE3CF5 /* ExtensionsView.swift */; };
 		9805693D49212FD4BCE469F0 /* Deck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BAE077F2F66780B9D694F67 /* Deck.swift */; };
+		992F5ED52942B911E30B0BE1 /* Favicon.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB732B54EFF42323917D09E1 /* Favicon.swift */; };
 		9CCDF1D858B3E084A8D8D120 /* tb in Frameworks */ = {isa = PBXBuildFile; productRef = FE6DED1E9D32BA6185597A5E /* tb */; };
 		9F7F5146622775940FAE7262 /* ExtensionHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 677AE7CA8F16F609306D98C1 /* ExtensionHost.swift */; };
 		A5218C8F82E07BD1B7D13FD6 /* KeyCrateApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3780081B409AE80A70DEC1CE /* KeyCrateApp.swift */; };
@@ -73,6 +74,7 @@
 		9D082D8528CFC7861F74A1D6 /* Command.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Command.swift; sourceTree = "<group>"; };
 		AEB7F388BACDFD778C47BF3A /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		B84376E49E54DE793E391586 /* KeyCrateTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KeyCrateTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB732B54EFF42323917D09E1 /* Favicon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Favicon.swift; sourceTree = "<group>"; };
 		BDDE863AD8486BC55967DE22 /* KeyCrate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KeyCrate.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CFDAAB53E28E6CBF186A3FEA /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		E388F2250C4019BA81B7E597 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -199,6 +201,7 @@
 				904BF6585FCBDF8797BD455E /* DeckView.swift */,
 				677AE7CA8F16F609306D98C1 /* ExtensionHost.swift */,
 				67836BDC15408E3B55EE3CF5 /* ExtensionsView.swift */,
+				BB732B54EFF42323917D09E1 /* Favicon.swift */,
 				18FBFF9519B3EBA2B377F24E /* Keyboards.swift */,
 				3780081B409AE80A70DEC1CE /* KeyCrateApp.swift */,
 				3259EEF8599D5F498CA310EB /* KeyLabels.swift */,
@@ -358,6 +361,7 @@
 				54887B7B52DE6A95BD5663EF /* DeckView.swift in Sources */,
 				9F7F5146622775940FAE7262 /* ExtensionHost.swift in Sources */,
 				977C237A6792A863147695DD /* ExtensionsView.swift in Sources */,
+				992F5ED52942B911E30B0BE1 /* Favicon.swift in Sources */,
 				E7C31B38CC51BE88CA2F816C /* KLE.swift in Sources */,
 				A5218C8F82E07BD1B7D13FD6 /* KeyCrateApp.swift in Sources */,
 				C62E612F88AC33BA49869C14 /* KeyLabels.swift in Sources */,
